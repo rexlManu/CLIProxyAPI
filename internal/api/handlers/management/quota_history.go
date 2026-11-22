@@ -14,12 +14,12 @@ import (
 	"sync"
 	"time"
 
+	"github.com/MoeForge/moego/ojson"
 	"github.com/gin-gonic/gin"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/runtime/executor/helps"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/util"
 	coreauth "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/auth"
 	log "github.com/sirupsen/logrus"
-	"github.com/tidwall/gjson"
 )
 
 const (
@@ -105,10 +105,10 @@ func (q *quotaHistory) read(since int64) ([]QuotaSample, error) {
 // quotaSamplesFromUsage reads the official Claude and Codex usage payloads
 // into samples. Other providers have no history yet.
 func quotaSamplesFromUsage(auth *coreauth.Auth, body []byte, now time.Time) []QuotaSample {
-	if !gjson.ValidBytes(body) {
+	if !ojson.ValidBytes(body) {
 		return nil
 	}
-	root := gjson.ParseBytes(body)
+	root := ojson.ParseBytes(body)
 	var out []QuotaSample
 	add := func(window string, used float64, resetAt int64, periodHours float64) {
 		if used < 0 || used > 100 || resetAt <= 0 {
@@ -128,7 +128,7 @@ func quotaSamplesFromUsage(auth *coreauth.Auth, body []byte, now time.Time) []Qu
 			value := root.Get(field)
 			used := value.Get("utilization")
 			reset, err := time.Parse(time.RFC3339, value.Get("resets_at").String())
-			if used.Type != gjson.Number || err != nil {
+			if used.Type != ojson.Number || err != nil {
 				continue
 			}
 			period := 7 * 24.0
@@ -141,7 +141,7 @@ func quotaSamplesFromUsage(auth *coreauth.Auth, body []byte, now time.Time) []Qu
 		for _, window := range []string{"primary", "secondary"} {
 			value := root.Get("rate_limit." + window + "_window")
 			used, period, reset := value.Get("used_percent"), value.Get("limit_window_seconds"), value.Get("reset_at")
-			if used.Type != gjson.Number || period.Type != gjson.Number || reset.Type != gjson.Number {
+			if used.Type != ojson.Number || period.Type != ojson.Number || reset.Type != ojson.Number {
 				continue
 			}
 			add(window, used.Float(), reset.Int(), period.Float()/3600)

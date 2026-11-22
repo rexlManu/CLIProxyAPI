@@ -12,11 +12,11 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/MoeForge/moego/ojson"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/config"
 	cliproxyauth "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/auth"
 	cliproxyexecutor "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/executor"
 	sdktranslator "github.com/router-for-me/CLIProxyAPI/v8/sdk/translator"
-	"github.com/tidwall/gjson"
 )
 
 func TestClaudeExecutorAgentSDKCloaking(t *testing.T) {
@@ -107,7 +107,7 @@ func TestClaudeExecutorAgentSDKCloaking(t *testing.T) {
 					if !strings.Contains(seenHeaders.Get("User-Agent"), "(external, cli)") {
 						t.Fatalf("upstream User-Agent = %q, want CLI", seenHeaders.Get("User-Agent"))
 					}
-					if operation != "count" && !strings.Contains(gjson.GetBytes(seenBody, "system.0.text").String(), "cc_entrypoint=cli;") {
+					if operation != "count" && !strings.Contains(ojson.GetBytes(seenBody, "system.0.text").String(), "cc_entrypoint=cli;") {
 						t.Fatal("upstream billing block did not use the CLI entrypoint")
 					}
 				} else if seenHeaders.Get("User-Agent") != sdkUA {
@@ -127,7 +127,7 @@ func TestClaudeAgentSDKCloakingPreservesSession(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
 		headersSessions = append(headersSessions, r.Header.Get("X-Claude-Code-Session-Id"))
-		metadataSessions = append(metadataSessions, gjson.Get(gjson.GetBytes(body, "metadata.user_id").String(), "session_id").String())
+		metadataSessions = append(metadataSessions, ojson.Get(ojson.GetBytes(body, "metadata.user_id").String(), "session_id").String())
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = io.WriteString(w, `{"id":"msg_session","type":"message","role":"assistant","model":"claude-sonnet-5-5","content":[{"type":"text","text":"OK"}],"usage":{"input_tokens":1,"output_tokens":1}}`)
 	}))

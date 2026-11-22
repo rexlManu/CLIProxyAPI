@@ -7,17 +7,17 @@ import (
 	"strings"
 	"time"
 
-	"github.com/tidwall/gjson"
+	"github.com/MoeForge/moego/ojson"
 )
 
 // quotaUsageHeaders translates official usage responses into the same bounded
 // quota signals collected from generation responses. Other endpoints are ignored.
 func quotaUsageHeaders(provider string, target *url.URL, body []byte) http.Header {
-	if target == nil || target.Scheme != "https" || !gjson.ValidBytes(body) {
+	if target == nil || target.Scheme != "https" || !ojson.ValidBytes(body) {
 		return nil
 	}
 	headers := make(http.Header)
-	root := gjson.ParseBytes(body)
+	root := ojson.ParseBytes(body)
 	switch strings.ToLower(provider) {
 	case "claude":
 		if target.Host != "api.anthropic.com" || target.Path != "/api/oauth/usage" {
@@ -30,7 +30,7 @@ func quotaUsageHeaders(provider string, target *url.URL, body []byte) http.Heade
 			value := root.Get(field)
 			used := value.Get("utilization")
 			reset, errReset := time.Parse(time.RFC3339, value.Get("resets_at").String())
-			if used.Type != gjson.Number || used.Float() < 0 || used.Float() > 100 || errReset != nil {
+			if used.Type != ojson.Number || used.Float() < 0 || used.Float() > 100 || errReset != nil {
 				continue
 			}
 			prefix := "Anthropic-Ratelimit-Unified-" + window + "-"
@@ -44,7 +44,7 @@ func quotaUsageHeaders(provider string, target *url.URL, body []byte) http.Heade
 		for _, window := range []string{"primary", "secondary"} {
 			value := root.Get("rate_limit." + window + "_window")
 			used, period, reset := value.Get("used_percent"), value.Get("limit_window_seconds"), value.Get("reset_at")
-			if used.Type != gjson.Number || used.Float() < 0 || used.Float() > 100 || period.Type != gjson.Number || period.Int() <= 0 || reset.Type != gjson.Number || reset.Int() <= 0 {
+			if used.Type != ojson.Number || used.Float() < 0 || used.Float() > 100 || period.Type != ojson.Number || period.Int() <= 0 || reset.Type != ojson.Number || reset.Int() <= 0 {
 				continue
 			}
 			prefix := "X-Codex-" + window + "-"

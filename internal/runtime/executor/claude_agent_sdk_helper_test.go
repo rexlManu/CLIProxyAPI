@@ -10,11 +10,11 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/MoeForge/moego/ojson"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/config"
 	cliproxyauth "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/auth"
 	cliproxyexecutor "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/executor"
 	sdktranslator "github.com/router-for-me/CLIProxyAPI/v8/sdk/translator"
-	"github.com/tidwall/gjson"
 )
 
 func TestClaudeExecutorAgentSDKHaiku55TitleHelperWire(t *testing.T) {
@@ -129,7 +129,7 @@ func TestClaudeExecutorAgentSDKHaiku55TitleHelperWire(t *testing.T) {
 					default:
 						t.Fatal("executor did not send a request to the mock upstream")
 					}
-					billing := gjson.GetBytes(seen.body, "system.0.text").String()
+					billing := ojson.GetBytes(seen.body, "system.0.text").String()
 					if !strings.Contains(string(seen.body), titleInstruction) {
 						t.Fatal("title-helper instruction was lost")
 					}
@@ -140,7 +140,7 @@ func TestClaudeExecutorAgentSDKHaiku55TitleHelperWire(t *testing.T) {
 						if !strings.Contains(billing, "cc_entrypoint=cli;") || strings.Contains(billing, "sdk-ts") {
 							t.Errorf("billing = %q, want CLI entrypoint", billing)
 						}
-						if strings.Contains(gjson.GetBytes(seen.body, "system").Raw, "Claude Agent SDK") {
+						if strings.Contains(ojson.GetBytes(seen.body, "system").Raw, "Claude Agent SDK") {
 							t.Error("cloaked system still contains SDK identity")
 						}
 						if got := seen.headers.Get("X-Stainless-Package-Version"); got != "0.128.0" {
@@ -171,10 +171,10 @@ func TestClaudeExecutorAgentSDKHaiku55TitleHelperWire(t *testing.T) {
 					if !strings.Contains(billing, "cc_version=2.1.325.c80;") || !strings.Contains(billing, "cc_entrypoint=sdk-ts") {
 						t.Errorf("billing = %q, want original SDK version and entrypoint", billing)
 					}
-					if got := gjson.GetBytes(seen.body, "system.1.text").String(); got != sdkIdentity {
+					if got := ojson.GetBytes(seen.body, "system.1.text").String(); got != sdkIdentity {
 						t.Errorf("system identity = %q, want %q", got, sdkIdentity)
 					}
-					if got := gjson.GetBytes(seen.body, "system.#").Int(); got != 3 {
+					if got := ojson.GetBytes(seen.body, "system.#").Int(); got != 3 {
 						t.Errorf("system block count = %d, want 3", got)
 					}
 					// Existing Haiku policy removes effort and adds the OAuth credential beta.
@@ -185,7 +185,7 @@ func TestClaudeExecutorAgentSDKHaiku55TitleHelperWire(t *testing.T) {
 					}
 					if tc.name == "default" {
 						defaultHeaders = seen.headers
-						defaultSystem = gjson.GetBytes(seen.body, "system").Raw
+						defaultSystem = ojson.GetBytes(seen.body, "system").Raw
 					} else {
 						if defaultHeaders == nil {
 							t.Fatal("default request was not captured")
@@ -195,7 +195,7 @@ func TestClaudeExecutorAgentSDKHaiku55TitleHelperWire(t *testing.T) {
 								t.Errorf("%s = %q, want default wire value %q", name, got, want)
 							}
 						}
-						if got := gjson.GetBytes(seen.body, "system").Raw; got != defaultSystem {
+						if got := ojson.GetBytes(seen.body, "system").Raw; got != defaultSystem {
 							t.Errorf("system = %s, want default system %s", got, defaultSystem)
 						}
 					}
