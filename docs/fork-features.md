@@ -148,3 +148,23 @@ Forecasts use recent consumption and provider reset times. They are estimates.
 Resets and missing readings do not count as consumption. Accounts with no
 reading in the last hour do not contribute to the forecast or current capacity.
 History starts with the first deployment of this feature.
+
+## GPT-6.3 Astra
+
+The fork adds `gpt-6.3-astra` for Codex Team, Plus, and Pro accounts. It takes
+the model data from upstream PR
+[#9011](https://github.com/router-for-me/CLIProxyAPI/pull/9011), with the
+description and default reasoning effort from the live Codex model list.
+Codex clients see it from version `0.177.0`.
+
+The official remote catalogs do not list this model yet. A remote refresh
+replaces the whole catalog, so it would remove the model. Use the built-in
+catalogs until upstream adds it:
+
+```yaml
+models:
+  catalog: "embed"
+  codex-catalog: "embed"
+```
+
+Remove these two values after an upstream sync that includes the model.
