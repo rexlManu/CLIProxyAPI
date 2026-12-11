@@ -30,4 +30,5 @@ COPY --from=panel /panel/dist/index.html /opt/cliproxy-panel/management.html
 
 ENV TZ=Etc/UTC MANAGEMENT_STATIC_PATH=/opt/cliproxy-panel
 EXPOSE 8317
-CMD ["./CLIProxyAPI", "--config", "/config/config.yaml"]
+# --local-model keeps the built-in catalogs, which list gpt-6.3-astra. Remove it once the official catalogs list that model.
+CMD ["./CLIProxyAPI", "--config", "/config/config.yaml", "--local-model"]

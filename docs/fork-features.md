@@ -158,13 +158,7 @@ description and default reasoning effort from the live Codex model list.
 Codex clients see it from version `0.177.0`.
 
 The official remote catalogs do not list this model yet. A remote refresh
-replaces the whole catalog, so it would remove the model. Use the built-in
-catalogs until upstream adds it:
-
-```yaml
-models:
-  catalog: "embed"
-  codex-catalog: "embed"
-```
-
-Remove these two values after an upstream sync that includes the model.
+replaces the whole catalog, so it would remove the model. So
+`deploy/Dockerfile` starts the server with `--local-model`, which uses the
+built-in catalogs. Remove that flag after an upstream sync that includes the
+model.
