@@ -15,7 +15,7 @@ The default Claude software profile uses Claude Code `2.1.321`, Stainless SDK
 same CLI baseline. This supports models such as Fable 5.2 that reject Claude
 Code versions below `2.1.290`.
 
-This profile comes from upstream. The fork synced upstream `v8.1.0`, so the
+This profile comes from upstream. The fork synced upstream `v8.1.21`, so the
 earlier backport is no longer a separate change.
 
 The fork keeps its existing native-client allowlist and opt-in Agent SDK CLI
