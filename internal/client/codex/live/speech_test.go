@@ -15,9 +15,14 @@ import (
 
 func TestSpeech(t *testing.T) {
 	for _, tc := range []struct {
-		name   string
-		status int
-	}{{"audio", 200}, {"error", 502}} {
+		name    string
+		status  int
+		options string
+	}{
+		{"audio", 200, ""},
+		{"directions", 200, `,"speed":1.2,"voice":"cedar","instructions":"Speak softly."`},
+		{"error", 502, ""},
+	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if _, err := exec.LookPath("lame"); tc.status == 200 && err != nil {
 				t.Skip("requires lame")
@@ -33,13 +38,29 @@ func TestSpeech(t *testing.T) {
 					return
 				}
 				defer func() { _ = conn.Close() }()
+				if tc.options != "" {
+					_, update, errUpdate := conn.ReadMessage()
+					if errUpdate != nil || ojson.GetBytes(update, "type").String() != "session.update" ||
+						ojson.GetBytes(update, "session.audio.output.speed").Float() != 1.2 ||
+						ojson.GetBytes(update, "session.audio.output.voice").String() != "cedar" ||
+						ojson.GetBytes(update, "session.audio.output.format.rate").Int() != 24000 {
+						t.Error("missing session audio settings")
+					}
+				}
 				_, item, err := conn.ReadMessage()
 				if err != nil || ojson.GetBytes(item, "item.content.0.text").String() != "Hallo Welt" {
 					t.Error("missing text")
 				}
 				_, response, err := conn.ReadMessage()
-				if err != nil || ojson.GetBytes(response, "response.audio.output.voice").String() != "marin" {
+				if err != nil || ojson.GetBytes(response, "type").String() != "response.create" {
+					t.Error("missing response request")
+				}
+				if tc.options == "" && ojson.GetBytes(response, "response.audio.output.voice").String() != "marin" {
 					t.Error("missing voice")
+				}
+				directions := ojson.GetBytes(response, "response.instructions").String()
+				if !strings.HasPrefix(directions, "Read the user text exactly") || strings.Contains(directions, "Speak softly.") != (tc.options != "") {
+					t.Error("unexpected speech directions")
 				}
 				if tc.status != 200 {
 					_ = conn.WriteJSON(gin.H{"type": "error"})
@@ -63,7 +84,7 @@ func TestSpeech(t *testing.T) {
 			rec := httptest.NewRecorder()
 			c, _ := gin.CreateTestContext(rec)
 			c.Request = httptest.NewRequest("POST", "/v1/audio/speech", nil)
-			handler.Speech(c, []byte(`{"input":"Hallo Welt","voice":"marin","response_format":"mp3"}`))
+			handler.Speech(c, []byte(`{"input":"Hallo Welt","response_format":"mp3"`+tc.options+`}`))
 			if rec.Code != tc.status {
 				t.Fatalf("status %d", rec.Code)
 			}
@@ -71,5 +92,16 @@ func TestSpeech(t *testing.T) {
 				t.Fatal("expected MP3 frames")
 			}
 		})
+	}
+}
+
+func TestSpeechRejectsInvalidDirectionsBeforeAuthentication(t *testing.T) {
+	for _, options := range []string{`"speed":0`, `"speed":0.24`, `"speed":1.51`, `"speed":"fast"`, `"instructions":"` + strings.Repeat("ü", 1001) + `"`} {
+		rec := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(rec)
+		new(Handler).Speech(c, []byte(`{"input":"Hallo",`+options+`}`))
+		if rec.Code != http.StatusBadRequest {
+			t.Errorf("expected 400, got %d", rec.Code)
+		}
 	}
 }

@@ -76,6 +76,12 @@ MP3 through LAME, included in this deployment image. Only this model on
 `POST /v1/audio/speech` uses Codex. Existing Grok routing stays in place.
 Realtime uses account quota and can change the wording of a sentence.
 
+For Codex speech, send up to 4096 characters in `input`. The output is MP3.
+The default voice is `marin`. Optional `speed` sets the Realtime session
+playback rate from 0.25 to 1.5 (default 1). Optional `instructions` give
+delivery directions in up to 1000 characters. For example, send
+`{"model":"gpt-realtime-2.1","input":"Guten Morgen.","voice":"cedar","speed":1.1,"instructions":"Speak warmly."}`.
+
 ## Check the installation
 
 ```bash
