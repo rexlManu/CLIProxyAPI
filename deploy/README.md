@@ -53,6 +53,20 @@ Use `https://proxy.example.com` as the Anthropic base URL for Claude clients.
 Use the generated API key for proxy requests. Codex upstream WebSockets and
 earliest-reset routing are enabled. Claude uses HTTP streaming.
 
+## Pinna speech recognition
+
+Select **Other server** in Pinna and enter the proxy URL ending in `/v1`.
+Use your proxy API key and type `gpt-6.3-astra` as the speech-to-text model.
+Save and check the connection, then test with a spoken question.
+
+The authenticated `POST /v1/audio/transcriptions` route accepts a multipart
+`file` (16-bit mono PCM WAV), `model`, an optional `language` hint and
+`response_format=json`. The whole request must fit in 4 MiB. The proxy sends
+audio to Astra through the existing Responses pipeline and returns
+`{"text":"..."}`. This uses the model's quota. The model can mishear or
+invent words, especially in background noise. Digital silence returns empty
+text after a successful provider call.
+
 ## Check the installation
 
 ```bash
