@@ -31,6 +31,7 @@ import (
 // It holds a pool of clients to interact with the backend service.
 type OpenAIAPIHandler struct {
 	*handlers.BaseAPIHandler
+	RealtimeSpeech func(*gin.Context, []byte)
 }
 
 // NewOpenAIAPIHandler creates a new OpenAI API handlers instance.

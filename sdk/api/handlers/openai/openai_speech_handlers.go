@@ -61,6 +61,10 @@ func (h *OpenAIAPIHandler) handleXAISpeech(c *gin.Context) {
 	}
 
 	requested := strings.Clone(strings.TrimSpace(ojson.GetBytesNoCopy(raw, "model").String()))
+	if requested == "gpt-realtime-2.1" && c.FullPath() == "/v1/audio/speech" && h.RealtimeSpeech != nil {
+		h.RealtimeSpeech(c, raw)
+		return
+	}
 	model, ok := speechRoutingModel(requested)
 	if !ok {
 		writeSpeechError(c, http.StatusBadRequest, fmt.Sprintf("Model %s is not supported on /v1/audio/speech. Use %s.", requested, defaultXAISpeechModel))

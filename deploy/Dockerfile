@@ -23,7 +23,7 @@ RUN CGO_ENABLED=1 GOOS=linux go build -buildvcs=false -ldflags="-s -w -X 'main.V
 
 FROM docker.io/library/debian:bookworm-slim
 
-RUN apt-get update && apt-get install -y --no-install-recommends tzdata ca-certificates curl && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends tzdata ca-certificates curl lame && rm -rf /var/lib/apt/lists/*
 WORKDIR /CLIProxyAPI
 COPY --from=builder /CLIProxyAPI ./CLIProxyAPI
 COPY --from=panel /panel/dist/index.html /opt/cliproxy-panel/management.html

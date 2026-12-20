@@ -67,6 +67,15 @@ audio to Astra through the existing Responses pipeline and returns
 invent words, especially in background noise. Digital silence returns empty
 text after a successful provider call.
 
+## Pinna speech output
+
+Use the same Other server connection for Text-to-speech. Enter `marin` in
+Voice and `gpt-realtime-2.1` in Model. Save and check, then play a sample.
+The proxy opens a Codex Realtime session for each sentence and streams
+MP3 through LAME, included in this deployment image. Only this model on
+`POST /v1/audio/speech` uses Codex. Existing Grok routing stays in place.
+Realtime uses account quota and can change the wording of a sentence.
+
 ## Check the installation
 
 ```bash
