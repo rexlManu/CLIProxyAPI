@@ -225,19 +225,58 @@ func TestStorePersistsAcrossRestart(t *testing.T) {
 }
 
 func TestUnreadablePoliciesRefuseEveryKey(t *testing.T) {
-	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, policiesFile), []byte("{broken\n"), 0o600); err != nil {
-		t.Fatal(err)
+	for name, content := range map[string]string{
+		"damaged":          "{broken\n",
+		"misspelled field": `{"id":"` + KeyID("k") + `","restrikt":true,"limits":{}}` + "\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			if err := os.WriteFile(filepath.Join(dir, policiesFile), []byte(content), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			s := NewStore()
+			if err := s.Open(dir); err == nil {
+				t.Fatal("broken file was accepted")
+			}
+			if block := s.For("any").Check("a", "claude"); block == nil || !block.Unavailable {
+				t.Fatalf("block = %+v, want unavailable", block)
+			}
+			if err := s.Put(Policy{ID: KeyID("k")}); err == nil {
+				t.Fatal("a save would overwrite the broken file")
+			}
+		})
 	}
-	s := NewStore()
-	if err := s.Open(dir); err == nil {
-		t.Fatal("broken file was accepted")
+}
+
+func TestLateCostIsChargedAndOutsideUsageExpires(t *testing.T) {
+	s, c := newTestStore(t)
+	short, long := c.Add(5*time.Hour), c.Add(7*24*time.Hour)
+	own := func() float64 { return s.Standings(KeyID("k"))[0].Own }
+	s.Observe("a", "claude", claude(10, 5, short, long), c.Time)
+	// The provider reports a long request before its tokens are known.
+	s.Observe("a", "claude", claude(20, 5, short, long), c.Time)
+	c.Time = c.Add(4 * time.Minute)
+	spend(s, "k", "a", 1000)
+	s.Observe("a", "claude", claude(20, 5, short, long), c.Time)
+	if got := own(); !near(got, 10) {
+		t.Fatalf("late cost = %v, want 10", got)
 	}
-	if block := s.For("any").Check("a", "claude"); block == nil || !block.Unavailable {
-		t.Fatalf("block = %+v, want unavailable", block)
+	s.Observe("a", "claude", claude(50, 5, short, long), c.Time)
+	c.Time = c.Add(time.Hour)
+	spend(s, "k", "a", 1000)
+	s.Observe("a", "claude", claude(52, 5, short, long), c.Time)
+	if got := own(); !near(got, 12) {
+		t.Fatalf("own = %v, want 12 without the outside usage", got)
 	}
-	if err := s.Put(Policy{ID: KeyID("k")}); err == nil {
-		t.Fatal("a save would overwrite the broken file")
+}
+
+func TestLaterResetWinsAcrossAccountAndGlobalLimits(t *testing.T) {
+	s, c := newTestStore(t)
+	short, long := c.Add(time.Hour), c.Add(48*time.Hour)
+	s.Observe("a", "claude", claude(90, 90, short, long), c.Time)
+	mustPut(t, s, Policy{ID: KeyID("k"), Accounts: map[string]Account{"a": {Limits: Limits{Account5h: ptr(80.0)}}}, Limits: Limits{AccountWeekly: ptr(80.0)}})
+	if block := s.For("k").Check("a", "claude"); block == nil || !block.ResetAt.Equal(long) {
+		t.Fatalf("block = %+v, want the weekly reset", block)
 	}
 }
 

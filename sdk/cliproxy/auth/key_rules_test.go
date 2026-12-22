@@ -225,3 +225,17 @@ func TestKeyWeightsSpreadNewSessions(t *testing.T) {
 		})
 	}
 }
+
+// Open websockets and catalog discovery reach accounts without a selection.
+func TestClientKeyAllowsFollowsPolicyChanges(t *testing.T) {
+	const key = "live-key"
+	ctx := usage.WithAPIKey(context.Background(), key)
+	auth := &Auth{ID: "live-account", Provider: "codex"}
+	if !ClientKeyAllows(ctx, auth) {
+		t.Fatal("a key without policy was refused")
+	}
+	setKeyPolicy(t, key, keypolicy.Policy{Restrict: true})
+	if ClientKeyAllows(ctx, auth) {
+		t.Fatal("the removed account is still allowed")
+	}
+}

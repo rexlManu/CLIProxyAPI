@@ -186,11 +186,15 @@ account weights and usage history. A key without a policy keeps full access.
 - **Usage**: requests and tokens per UTC day, account and model.
 
 The own share is an estimate. Each increase of an account's usage is split among
-the keys that used it since the previous increase, by token cost. Usage outside
+the keys that used it since the previous increase, by token cost. An increase
+without such a key waits ten minutes for a running request to finish. Usage outside
 the proxy can end up on a key that was active at the same time. Requests already
 running can push a key slightly over its limit. Limits need Claude or Codex quota
 readings and use the general weekly limit, not model limits such as Fable. Home
-mode does not support policies.
+mode does not support policies. Codex Alpha Search and Codex Live follow the
+account rules but report no tokens, so they are missing from the usage history.
+A global weight of 0 under `weighted-round-robin` and plugin schedulers take
+precedence over key weights.
 
 Files in the auth directory: `api-key-policies.jsonl`, `api-key-shares.jsonl` and
 `api-key-usage-YYYY-MM.jsonl`. They identify keys by SHA-256 and never contain the

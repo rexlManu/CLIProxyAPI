@@ -48,17 +48,24 @@ func (a *Access) Check(authID, provider string) *Block {
 	a.store.mu.Lock()
 	defer a.store.mu.Unlock()
 	now := a.store.now()
+	var accountBlock *Block
 	if account := a.store.accounts[authID]; account != nil {
-		if block := checkLimits(a.policy.Accounts[authID].Limits, a.id, []*accountState{account}, now); block != nil {
-			return block
-		}
+		accountBlock = checkLimits(a.policy.Accounts[authID].Limits, a.id, []*accountState{account}, now)
 		// Prefer the provider the readings came from over a caller's alias.
 		provider = account.Provider
 	}
 	if a.policy.Limits == (Limits{}) {
-		return nil
+		return accountBlock
 	}
-	return checkLimits(a.policy.Limits, a.id, a.store.pool(a.policy, provider, now), now)
+	return laterBlock(accountBlock, checkLimits(a.policy.Limits, a.id, a.store.pool(a.policy, provider, now), now))
+}
+
+// laterBlock keeps the limit that resets last, because the account stays blocked until then.
+func laterBlock(a, b *Block) *Block {
+	if a == nil || (b != nil && b.ResetAt.After(a.ResetAt)) {
+		return b
+	}
+	return a
 }
 
 // pool returns the accounts of one provider that count for the key's averages.
@@ -124,10 +131,7 @@ func checkLimits(limits Limits, keyID string, pool []*accountState, now time.Tim
 		if reset > 0 {
 			next.ResetAt = time.Unix(reset, 0)
 		}
-		// With both windows reached, the later reset decides when the key works again.
-		if block == nil || next.ResetAt.After(block.ResetAt) {
-			block = next
-		}
+		block = laterBlock(block, next)
 	}
 	return block
 }
@@ -186,14 +190,12 @@ type Standing struct {
 	ResetAt int64   `json:"reset_at,omitempty"`
 }
 
-// AccountUsage is one account's quota usage with the share of every key.
+// AccountUsage is one account's usage of one quota window.
 type AccountUsage struct {
-	ID       string             `json:"id"`
-	Provider string             `json:"provider"`
-	Window   string             `json:"window"`
-	Used     float64            `json:"used"`
-	ResetAt  int64              `json:"reset_at"`
-	Shares   map[string]float64 `json:"shares"`
+	ID       string  `json:"id"`
+	Provider string  `json:"provider"`
+	Window   string  `json:"window"`
+	Used     float64 `json:"used"`
 }
 
 var windowNames = [windowCount]string{"5h", "weekly"}
@@ -228,13 +230,7 @@ func (s *Store) AccountUsages() []AccountUsage {
 			if !ok {
 				continue
 			}
-			shares := map[string]float64{}
-			for key := range state.Shares {
-				if share := state.share(key, now); key != "" && share > 0 {
-					shares[key] = share
-				}
-			}
-			out = append(out, AccountUsage{ID: account.ID, Provider: account.Provider, Window: windowNames[w], Used: used, ResetAt: state.ResetAt, Shares: shares})
+			out = append(out, AccountUsage{ID: account.ID, Provider: account.Provider, Window: windowNames[w], Used: used})
 		}
 	}
 	return out

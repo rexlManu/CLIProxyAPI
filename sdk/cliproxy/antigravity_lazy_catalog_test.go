@@ -13,10 +13,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/router-for-me/CLIProxyAPI/v8/internal/keypolicy"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/kvstore"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/registry"
 	coreauth "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/auth"
 	cliproxyexecutor "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/executor"
+	"github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/usage"
 	"github.com/router-for-me/CLIProxyAPI/v8/sdk/config"
 )
 
@@ -55,6 +57,18 @@ func TestAntigravityLazyCatalogOnFirstRequest(t *testing.T) {
 	s.WaitAntigravityProbes()
 	if probes.Load() != 0 || refreshes.Load() != 0 || GlobalModelRegistry().ClientSupportsModel(a.ID, model) {
 		t.Fatal("idle discovery refreshed or published an unverified route")
+	}
+
+	// A client key restricted to other accounts must not wake this one.
+	policy := keypolicy.Policy{ID: keypolicy.KeyID(t.Name()), Restrict: true}
+	if errPut := keypolicy.Default().Put(policy); errPut != nil {
+		t.Fatal(errPut)
+	}
+	t.Cleanup(func() { _ = keypolicy.Default().Put(keypolicy.Policy{ID: policy.ID}) })
+	mgr.EnsureLazyAntigravityCatalog(usage.WithAPIKey(t.Context(), t.Name()), model)
+	s.WaitAntigravityProbes()
+	if refreshes.Load() != 0 || probes.Load() != 0 {
+		t.Fatal("a restricted key refreshed or probed a forbidden account")
 	}
 
 	mgr.EnsureLazyAntigravityCatalog(t.Context(), model)

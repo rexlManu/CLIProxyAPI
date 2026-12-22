@@ -14,6 +14,9 @@ const (
 	// Response headers round differently than the usage endpoint. Only a larger
 	// drop inside one window means that the provider lowered the usage.
 	usageNoise = 2.0
+	// Providers count usage before the proxy knows the tokens of a long request,
+	// so an increase waits this long for its cost before it counts as outside usage.
+	costDelay = 10 * time.Minute
 )
 
 var windowPeriods = [windowCount]time.Duration{5 * time.Hour, 7 * 24 * time.Hour}
@@ -27,6 +30,9 @@ type windowState struct {
 	Shares map[string]float64 `json:"shares,omitempty"`
 	// Pending is the token cost of each key since Used last increased.
 	Pending map[string]float64 `json:"pending,omitempty"`
+	// Unassigned is an increase since UnassignedAt that had no cost yet.
+	Unassigned   float64 `json:"unassigned,omitempty"`
+	UnassignedAt int64   `json:"unassigned_at,omitempty"`
 }
 
 type accountState struct {
@@ -73,21 +79,33 @@ func (s *windowState) observe(r reading, at time.Time) {
 		}
 		s.Shares = nil
 		s.Used = 0
+		s.Unassigned = 0
 	}
 	s.SeenAt, s.ResetAt = at.Unix(), r.resetAt
-	switch increase := r.used - s.Used; {
-	case increase > 0:
-		s.attribute(increase)
+	if s.Unassigned > 0 && at.Sub(time.Unix(s.UnassignedAt, 0)) > costDelay {
+		s.Unassigned = 0
+	}
+	increase := r.used - s.Used
+	if increase < -usageNoise {
 		s.Used = r.used
-	case increase < -usageNoise:
-		s.Used = r.used
+		s.Unassigned = 0
 		s.capShares()
+		return
+	}
+	if increase > 0 {
+		s.Used = r.used
+		if s.Unassigned == 0 {
+			s.UnassignedAt = at.Unix()
+		}
+		s.Unassigned += increase
+	}
+	if s.Unassigned > 0 {
+		s.attribute()
 	}
 }
 
-// attribute assigns an increase to the keys that caused cost since the last one.
-// Without any cost the usage came from outside the proxy and stays unassigned.
-func (s *windowState) attribute(increase float64) {
+// attribute assigns the open increase to the keys that caused cost since the last one.
+func (s *windowState) attribute() {
 	total := 0.0
 	for _, cost := range s.Pending {
 		total += cost
@@ -99,9 +117,10 @@ func (s *windowState) attribute(increase float64) {
 		s.Shares = make(map[string]float64, len(s.Pending))
 	}
 	for key, cost := range s.Pending {
-		s.Shares[key] += increase * cost / total
+		s.Shares[key] += s.Unassigned * cost / total
 	}
 	s.Pending = nil
+	s.Unassigned = 0
 }
 
 // capShares keeps the sum of all shares at or below the account usage.
@@ -124,6 +143,7 @@ func (s *windowState) addCost(keyID string, cost float64, at time.Time) {
 		s.Pending = nil
 		s.Shares = nil
 		s.Used = 0
+		s.Unassigned = 0
 		s.SeenAt = s.ResetAt
 	}
 	if s.Pending == nil {

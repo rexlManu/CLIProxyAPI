@@ -30,6 +30,12 @@ func keyRulesFromContext(ctx context.Context) *keyRules {
 	return &keyRules{access: access}
 }
 
+// ClientKeyAllows reports whether the client key in ctx may use auth right now.
+// Code that reaches an account without a new selection must ask first.
+func ClientKeyAllows(ctx context.Context, auth *Auth) bool {
+	return auth != nil && keyRulesFromContext(ctx).allows(auth)
+}
+
 func (r *keyRules) allows(auth *Auth) bool {
 	if r == nil {
 		return true

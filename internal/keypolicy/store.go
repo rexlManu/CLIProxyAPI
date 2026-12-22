@@ -334,7 +334,10 @@ func readLines[T any](path string) ([]T, error) {
 		line, errRead := reader.ReadBytes('\n')
 		if len(bytes.TrimSpace(line)) > 0 {
 			var value T
-			if err = json.Unmarshal(line, &value); err != nil {
+			decoder := json.NewDecoder(bytes.NewReader(line))
+			// A misspelled policy field must fail instead of lifting a restriction.
+			decoder.DisallowUnknownFields()
+			if err = decoder.Decode(&value); err != nil {
 				return out, err
 			}
 			out = append(out, value)
