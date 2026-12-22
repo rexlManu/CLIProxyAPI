@@ -2,6 +2,18 @@
 
 For a new server installation, see [Server setup](../deploy/README.md).
 
+## Branches
+
+All fork work is on `main`. Merge upstream into it:
+
+```bash
+git fetch upstream
+git merge upstream/main
+```
+
+`origin` is this fork and `upstream` is `router-for-me/CLIProxyAPI`. The panel
+fork uses the same layout.
+
 This fork uses the management UI from
 https://github.com/rexlManu/Cli-Proxy-API-Management-Center.
 The UI opens the quota ledger by default. It has provider totals, account rows,

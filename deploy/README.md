@@ -17,7 +17,7 @@ for HTTP/3. Caddy uses ports 80 and 443, so they must be free.
 Run on the server:
 
 ```bash
-git clone --branch feat/earliest-reset-routing --single-branch https://github.com/rexlManu/CLIProxyAPI.git
+git clone --single-branch https://github.com/rexlManu/CLIProxyAPI.git
 cd CLIProxyAPI/deploy
 ./init.sh proxy.example.com
 docker compose config --quiet
