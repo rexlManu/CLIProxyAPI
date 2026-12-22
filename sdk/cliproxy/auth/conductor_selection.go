@@ -148,6 +148,7 @@ type authSelectionEligibility struct {
 	disallowFreeAuth          bool
 	requireImageGeneration    bool
 	globalImageGenDisabledAll bool
+	keyRules                  *keyRules
 }
 
 func withRequiredAuthKind(ctx context.Context, requiredKind string) context.Context {
@@ -210,6 +211,7 @@ func authSelectionEligibilityForRequest(ctx context.Context, opts cliproxyexecut
 	if ctx != nil {
 		eligibility.requiredKind, _ = ctx.Value(requiredAuthKindContextKey{}).(string)
 		eligibility.credentialPolicy, _ = ctx.Value(credentialPolicyContextKey{}).(string)
+		eligibility.keyRules = keyRulesFromContext(ctx)
 	}
 	return eligibility
 }
@@ -240,7 +242,7 @@ func (e authSelectionEligibility) allows(auth *Auth, model string) bool {
 	if e.disallowsForImageGeneration(auth) {
 		return false
 	}
-	return auth.allowsModelProtocol(model, e.decisions)
+	return auth.allowsModelProtocol(model, e.decisions) && e.keyRules.allows(auth)
 }
 
 // DecisionsProvidersForModel resolves the public name against each credential's own routes.
@@ -280,6 +282,9 @@ func (e authSelectionEligibility) noCandidateError(tried map[string]struct{}, sk
 	}
 	if e.requireImageGeneration && len(tried) == 0 && (e.globalImageGenDisabledAll || skippedImageGenDisabled) {
 		return e.imageGenerationDisabledError()
+	}
+	if errKey := e.keyRules.blockedError(); errKey != nil && len(tried) == 0 {
+		return errKey
 	}
 	return &Error{Code: "auth_not_found", Message: "no auth available"}
 }
@@ -2925,13 +2930,16 @@ func (m *Manager) pickNextLegacy(ctx context.Context, provider, model string, op
 		if accountingAuths != nil {
 			selectorCtx = context.WithValue(selectorCtx, weightedAccountingPoolKey{}, accountingAuths)
 		}
+		if !hasAffinity {
+			selectorAuths = narrowByKeyWeight(ctx, selectorAuths)
+		}
 		selected, errPick = selector.Pick(selectorCtx, provider, selectionArgForSelector(selector, model), opts, selectorAuths)
 		if errPick != nil {
 			if isAuthNotFoundError(errPick) && !isUnboundKeepaliveError(errPick) {
 				if errAvailable != nil {
 					errPick = errAvailable
 				} else if len(candidates) == 0 {
-					errPick = &Error{Code: "auth_not_found", Message: "no auth available"}
+					errPick = eligibility.noCandidateError(tried, skippedImageGenDisabled)
 				}
 			}
 			if isBuiltInSelector(selector) {
@@ -3151,7 +3159,7 @@ func (m *Manager) pickNext(ctx context.Context, provider, model string, opts cli
 	opts.Metadata[cliproxyexecutor.SessionAffinityModelMetadataKey] = model
 	setAntigravityKeepaliveMetadata(&opts, !isCountTokensOperationMetadata(opts.Metadata) && cliproxysession.IsAntigravityPromptCacheKeepalivePayload(opts.OriginalRequest) && hasAntigravityProvider([]string{provider}))
 
-	if opts.SourceFormat == translator.FormatOpenAIDecisions || m.hasPluginScheduler() || !m.useSchedulerFastPath() {
+	if opts.SourceFormat == translator.FormatOpenAIDecisions || m.hasPluginScheduler() || !m.useSchedulerFastPath() || keyRulesFromContext(ctx) != nil {
 		return m.pickNextLegacy(ctx, provider, model, opts, tried)
 	}
 	eligibility := authSelectionEligibilityForRequest(ctx, opts)
@@ -3521,13 +3529,16 @@ func (m *Manager) pickNextMixedLegacy(ctx context.Context, providers []string, m
 				selectorCtx = context.WithValue(selectorCtx, weightedTransportProviderKey{}, singleProvider)
 			}
 		}
+		if !hasAffinity {
+			selectorAuths = narrowByKeyWeight(ctx, selectorAuths)
+		}
 		selected, errPick = selector.Pick(selectorCtx, "mixed", selectionArgForSelector(selector, model), opts, selectorAuths)
 		if errPick != nil {
 			if isAuthNotFoundError(errPick) && !isUnboundKeepaliveError(errPick) {
 				if errAvailable != nil {
 					errPick = errAvailable
 				} else if len(candidates) == 0 {
-					errPick = &Error{Code: "auth_not_found", Message: "no auth available"}
+					errPick = eligibility.noCandidateError(tried, skippedImageGenDisabled)
 				}
 			}
 			if isBuiltInSelector(selector) {
@@ -3573,7 +3584,7 @@ func (m *Manager) pickNextMixed(ctx context.Context, providers []string, model s
 	opts.Metadata[cliproxyexecutor.SessionAffinityModelMetadataKey] = model
 	setAntigravityKeepaliveMetadata(&opts, !isCountTokensOperationMetadata(opts.Metadata) && cliproxysession.IsAntigravityPromptCacheKeepalivePayload(opts.OriginalRequest) && hasAntigravityProvider(providers))
 
-	if opts.SourceFormat == translator.FormatOpenAIDecisions || m.hasPluginScheduler() || !m.useSchedulerFastPath() {
+	if opts.SourceFormat == translator.FormatOpenAIDecisions || m.hasPluginScheduler() || !m.useSchedulerFastPath() || keyRulesFromContext(ctx) != nil {
 		return m.pickNextMixedLegacy(ctx, providers, model, opts, tried)
 	}
 

@@ -25,6 +25,7 @@ import (
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/client/musecode"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/config"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/githubauth"
+	"github.com/router-for-me/CLIProxyAPI/v8/internal/keypolicy"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/logging"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/managementasset"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/pluginhost"
@@ -384,6 +385,8 @@ func (s *Server) Start() error {
 	historyCtx, stopHistory := context.WithCancel(context.Background())
 	defer stopHistory()
 	s.stopQuotaHistory = stopHistory
+	// Policies must be loaded before the first request can select an account.
+	s.mgmt.StartClientKeyPolicies(historyCtx)
 	s.mgmt.StartQuotaHistory(historyCtx)
 
 	httpErrCh := make(chan error, 1)
@@ -525,6 +528,9 @@ func (s *Server) Stop(ctx context.Context) error {
 	}
 	if s.tunnelHub != nil {
 		s.tunnelHub.Close()
+	}
+	if errFlush := keypolicy.Default().Flush(); errFlush != nil {
+		log.WithError(errFlush).Warn("api key policies: statistics could not be saved")
 	}
 	if errCloseServer != nil {
 		return fmt.Errorf("failed to shutdown HTTP server: %v", errCloseServer)

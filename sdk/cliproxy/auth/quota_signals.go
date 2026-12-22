@@ -6,6 +6,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/router-for-me/CLIProxyAPI/v8/internal/keypolicy"
 )
 
 const (
@@ -25,6 +27,7 @@ func (m *Manager) ObserveQuotaHeaders(authID string, headers http.Header, observ
 		m.mu.Unlock()
 		return
 	}
+	keypolicy.Default().Observe(auth.ID, auth.Provider, auth.Quota.Signals, observedAt)
 	auth.Generation++
 	snapshot := auth.Clone()
 	m.mu.Unlock()
