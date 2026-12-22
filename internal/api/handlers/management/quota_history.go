@@ -135,7 +135,26 @@ func quotaSamplesFromUsage(auth *coreauth.Auth, body []byte, now time.Time) []Qu
 			if field == "five_hour" {
 				period = 5
 			}
+			if precise := value.Get("utilization_precise"); precise.Type == ojson.Number {
+				used = precise
+			}
 			add(window, used.Float(), reset.Unix(), period)
+		}
+		// Model-specific weekly limits, such as Fable, arrive only in the limits list.
+		for _, limit := range root.Get("limits").Array() {
+			scope := strings.ToLower(limit.Get("scope_key").String())
+			if limit.Get("kind").String() != "weekly_scoped" || scope == "" || root.Get("seven_day_"+scope+".utilization").Type == ojson.Number {
+				continue
+			}
+			used := limit.Get("percent_precise")
+			if used.Type != ojson.Number {
+				used = limit.Get("percent")
+			}
+			reset, err := time.Parse(time.RFC3339, limit.Get("resets_at").String())
+			if used.Type != ojson.Number || err != nil {
+				continue
+			}
+			add("7d-"+scope, used.Float(), reset.Unix(), 7*24)
 		}
 	case "codex":
 		for _, window := range []string{"primary", "secondary"} {
