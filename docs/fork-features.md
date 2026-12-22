@@ -149,3 +149,12 @@ Forecasts use recent consumption and provider reset times. They are estimates.
 Resets and missing readings do not count as consumption. Accounts with no
 reading in the last hour do not contribute to the forecast or current capacity.
 History starts with the first deployment of this feature.
+
+## Claude Opus 5.6 and Sonnet 5.6
+
+The fork includes upstream PR
+[#9248](https://github.com/router-for-me/CLIProxyAPI/pull/9248) before upstream
+merges it. Both models accept only adaptive thinking, and the PR adds their
+beta headers, forced tool-use handling, and thinking-block rules. The model
+list itself comes from the remote catalog. Drop this note after an upstream
+sync that includes the PR.
