@@ -9,6 +9,7 @@ import (
 
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/api"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/home"
+	"github.com/router-for-me/CLIProxyAPI/v8/internal/keypolicy"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/redisqueue"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/registry"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/runtime/executor"
@@ -403,6 +404,10 @@ func (s *Service) Shutdown(ctx context.Context) error {
 		}
 
 		usageDrained := s.stopAndDrainUsage(ctx)
+		// Queued usage records reach the store during the drain, so save afterwards.
+		if errFlush := keypolicy.Default().Flush(); errFlush != nil {
+			log.WithError(errFlush).Warn("api key policies: statistics could not be saved")
+		}
 
 		if s.pluginHost != nil {
 			sdktranslator.SetPluginHooks(nil)
