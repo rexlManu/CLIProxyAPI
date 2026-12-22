@@ -384,6 +384,8 @@ func (s *Server) Start() error {
 	historyCtx, stopHistory := context.WithCancel(context.Background())
 	defer stopHistory()
 	s.stopQuotaHistory = stopHistory
+	// Policies must be loaded before the first request can select an account.
+	s.mgmt.StartClientKeyPolicies(historyCtx)
 	s.mgmt.StartQuotaHistory(historyCtx)
 
 	httpErrCh := make(chan error, 1)

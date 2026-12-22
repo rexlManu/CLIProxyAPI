@@ -165,6 +165,47 @@ Claude's Fable limit has its own view, for accounts whose plan reports one. The
 Claude and Codex tabs also show the drain rate. Accounts with no reading in the
 last hour are left out.
 
+## Client API key policies
+
+The API Keys page gives each client key a label, allowed accounts, quota limits,
+account weights and usage history. A key without a policy keeps full access.
+
+- **Accounts**: a restricted key only uses its selected accounts. Every selection
+  path checks this, including pinned accounts, session affinity and retries. A
+  request without a usable account returns 403.
+- **Limits**: each key has 5-hour and weekly limits in percent of the upstream
+  quota. An account limit stops the key once the accounts are used that far by
+  anyone. An own limit stops it once its own share reaches the value. Both can be
+  set per account and over all accounts. The latter compares the average of the
+  key's Claude accounts and of its Codex accounts separately. Accounts without a
+  reading in the last 30 minutes are left out while others still report. A
+  reached limit returns 429 with `Retry-After`.
+- **Weights**: new sessions of the key spread over its accounts by weight and
+  ignore `routing.strategy`. Missing weights count as 1. Weight 0 is a backup.
+  Existing sessions stay on their account. Account priorities still come first.
+- **Usage**: requests and tokens per UTC day, account and model.
+
+The own share is an estimate. Each increase of an account's usage is split among
+the keys that used it since the previous increase, by token cost. An increase
+without such a key waits ten minutes for a running request to finish. Usage outside
+the proxy can end up on a key that was active at the same time. Requests already
+running can push a key slightly over its limit. Limits need Claude or Codex quota
+readings and use the general weekly limit, not model limits such as Fable. Home
+mode does not support policies. Codex Alpha Search and Codex Live follow the
+account rules but report no tokens, so they are missing from the usage history.
+A global weight of 0 under `weighted-round-robin` and plugin schedulers take
+precedence over key weights.
+
+Files in the auth directory: `api-key-policies.jsonl`, `api-key-shares.jsonl` and
+`api-key-usage-YYYY-MM.jsonl`. They identify keys by SHA-256 and never contain the
+key. If the policy file cannot be read, the proxy refuses all client keys until the
+file is fixed and the proxy restarts. A policy belongs to the key's value, so a
+key changed by hand in `config.yaml` starts without a policy.
+
+Management API: `GET /v8/management/client-keys`,
+`PUT /v8/management/client-keys/{sha256}/policy` and
+`GET /v8/management/client-keys/usage?since=YYYY-MM-DD`.
+
 ## Claude Opus 5.6 and Sonnet 5.6
 
 The fork includes upstream PR

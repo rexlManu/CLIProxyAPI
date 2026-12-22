@@ -25,6 +25,7 @@ import (
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/auth/codex"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/clienterror"
 	internalconfig "github.com/router-for-me/CLIProxyAPI/v8/internal/config"
+	"github.com/router-for-me/CLIProxyAPI/v8/internal/keypolicy"
 	internallogging "github.com/router-for-me/CLIProxyAPI/v8/internal/logging"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/registry"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/thinking"
@@ -3660,7 +3661,9 @@ func applyCredentialResult(ctx context.Context, auth *Auth, result Result, model
 	auth.UpdatedAt = now
 
 	if !result.SkipQuotaObservation {
-		auth.Quota.ObserveResponseHeadersForProvider(result.Provider, responseHeaders, now)
+		if auth.Quota.ObserveResponseHeadersForProvider(result.Provider, responseHeaders, now) {
+			keypolicy.Default().Observe(auth.ID, auth.Provider, auth.Quota.Signals, now)
+		}
 		if modelState != nil {
 			modelState.Quota.ObserveResponseHeadersForProvider(result.Provider, responseHeaders, now)
 		}

@@ -1226,9 +1226,12 @@ func (h *OpenAIResponsesAPIHandler) ResponsesWebsocket(c *gin.Context) {
 			cliCtx = cliproxyexecutor.WithWebsocketInputEpoch(cliCtx, &inputEpoch, msgEpoch)
 			if duplexInput != nil {
 				cliCtx = cliproxyexecutor.WithWebsocketInput(cliCtx, duplexInput)
+				keyCtx := cliCtx
 				cliCtx = cliproxyexecutor.WithWebsocketAuthCheck(cliCtx, func(authID string) bool {
 					current, ok := sessionAuthByID(authID)
-					return ok && current != nil && !current.Disabled && current.Status != coreauth.StatusDisabled
+					// Later turns reuse the socket without a selection, so the key policy is checked here.
+					return ok && current != nil && !current.Disabled && current.Status != coreauth.StatusDisabled &&
+						coreauth.ClientKeyAllows(keyCtx, current)
 				})
 				boundPrincipal := usage.APIKeyFromContext(cliCtx)
 				cliCtx = cliproxyexecutor.WithWebsocketTurnAuthorizer(cliCtx, func(turnPayload []byte) ([]byte, error) {
