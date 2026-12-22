@@ -41,7 +41,7 @@ func TestCodexUpstreamWebsocketTransportSelection(t *testing.T) {
 				metadata[key] = value
 			}
 			auth := &cliproxyauth.Auth{Provider: "codex", Attributes: tt.attributes, Metadata: metadata}
-			if got := exec.useWebsocketUpstream(ctx, auth); got != tt.want {
+			if got := exec.useWebsockets(ctx, auth, cliproxyexecutor.Options{}); got != tt.want {
 				t.Fatalf("websocket = %v, want %v", got, tt.want)
 			}
 		})

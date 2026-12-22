@@ -15,7 +15,7 @@ The default Claude software profile uses Claude Code `2.1.321`, Stainless SDK
 same CLI baseline. This supports models such as Fable 5.2 that reject Claude
 Code versions below `2.1.290`.
 
-This profile comes from upstream. The fork synced upstream `v8.1.21`, so the
+This profile comes from upstream. The fork synced upstream `v8.1.35`, so the
 earlier backport is no longer a separate change.
 
 The fork keeps its existing native-client allowlist and opt-in Agent SDK CLI
@@ -105,7 +105,8 @@ client use the Codex WebSocket executor upstream. The option is off when omitted
 and on in this fork's example configuration. Per-account `websockets: false`
 forces HTTP. API-key credentials require an explicit `websockets: true` override.
 Compact requests still use HTTP. Existing handshake fallback and failover rules
-remain in place.
+remain in place. Upstream's per-account `http_to_websockets: true` also turns
+WebSockets on for one account, without the provider-wide option.
 
 HTTP clients still make HTTP requests to the proxy. Switching their upstream
 transport alone does not make the client connection persistent. The existing
@@ -148,17 +149,3 @@ Forecasts use recent consumption and provider reset times. They are estimates.
 Resets and missing readings do not count as consumption. Accounts with no
 reading in the last hour do not contribute to the forecast or current capacity.
 History starts with the first deployment of this feature.
-
-## GPT-6.3 Astra
-
-The fork adds `gpt-6.3-astra` for Codex Team, Plus, and Pro accounts. It takes
-the model data from upstream PR
-[#9011](https://github.com/router-for-me/CLIProxyAPI/pull/9011), with the
-description and default reasoning effort from the live Codex model list.
-Codex clients see it from version `0.177.0`.
-
-The official remote catalogs do not list this model yet. A remote refresh
-replaces the whole catalog, so it would remove the model. So
-`deploy/Dockerfile` starts the server with `--local-model`, which uses the
-built-in catalogs. Remove that flag after an upstream sync that includes the
-model.

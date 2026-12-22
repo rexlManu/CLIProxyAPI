@@ -4017,12 +4017,12 @@
     {
       "id": "gpt-6.3-astra",
       "object": "model",
-      "created": 1797015600,
+      "created": 1797033600,
       "owned_by": "openai",
       "type": "openai",
       "display_name": "GPT 6.3 Astra",
       "version": "gpt-6.3",
-      "description": "GPT-6.3 Astra is our most capable and intuitive model.",
+      "description": "GPT-6.3 Astra for complex coding and professional work.",
       "context_length": 272000,
       "max_completion_tokens": 128000,
       "supported_parameters": [
@@ -4035,11 +4035,16 @@
           "high",
           "xhigh",
           "max"
+        ],
+        "modes": [
+          "ultra",
+          "persistent"
         ]
       },
       "supportedInputModalities": [
         "text",
-        "image"
+        "image",
+        "audio"
       ],
       "supportedOutputModalities": [
         "text"
@@ -4070,6 +4075,9 @@
           "high",
           "xhigh",
           "max"
+        ],
+        "modes": [
+          "ultra"
         ]
       },
       "supportedInputModalities": [
@@ -4092,7 +4100,7 @@
       "type": "openai",
       "display_name": "GPT 6.2 Sol",
       "version": "gpt-6.2",
-      "description": "GPT-6.2 Astra is our go-to model for everyday work, from coding to powering agents at scale.",
+      "description": "GPT-6.2 Sol is our go-to model for everyday work, from coding to powering agents at scale.",
       "context_length": 500000,
       "max_completion_tokens": 128000,
       "supported_parameters": [
@@ -4105,6 +4113,9 @@
           "high",
           "xhigh",
           "max"
+        ],
+        "modes": [
+          "ultra"
         ]
       },
       "supportedInputModalities": [
@@ -4140,6 +4151,9 @@
           "high",
           "xhigh",
           "max"
+        ],
+        "modes": [
+          "ultra"
         ]
       },
       "supportedInputModalities": [
@@ -4175,6 +4189,9 @@
           "high",
           "xhigh",
           "max"
+        ],
+        "modes": [
+          "ultra"
         ]
       },
       "supportedInputModalities": [
@@ -4210,6 +4227,9 @@
           "high",
           "xhigh",
           "max"
+        ],
+        "modes": [
+          "ultra"
         ]
       },
       "supportedInputModalities": [
@@ -4245,6 +4265,9 @@
           "high",
           "xhigh",
           "max"
+        ],
+        "modes": [
+          "ultra"
         ]
       },
       "supportedInputModalities": [
@@ -4350,6 +4373,9 @@
           "high",
           "xhigh",
           "max"
+        ],
+        "modes": [
+          "ultra"
         ]
       },
       "supportedInputModalities": [
@@ -4384,6 +4410,9 @@
           "high",
           "xhigh",
           "max"
+        ],
+        "modes": [
+          "ultra"
         ]
       },
       "supportedInputModalities": [
@@ -4475,12 +4504,12 @@
     {
       "id": "gpt-6.3-astra",
       "object": "model",
-      "created": 1797015600,
+      "created": 1797033600,
       "owned_by": "openai",
       "type": "openai",
       "display_name": "GPT 6.3 Astra",
       "version": "gpt-6.3",
-      "description": "GPT-6.3 Astra is our most capable and intuitive model.",
+      "description": "GPT-6.3 Astra for complex coding and professional work.",
       "context_length": 272000,
       "max_completion_tokens": 128000,
       "supported_parameters": [
@@ -4493,11 +4522,16 @@
           "high",
           "xhigh",
           "max"
+        ],
+        "modes": [
+          "ultra",
+          "persistent"
         ]
       },
       "supportedInputModalities": [
         "text",
-        "image"
+        "image",
+        "audio"
       ],
       "supportedOutputModalities": [
         "text"
@@ -4528,6 +4562,9 @@
           "high",
           "xhigh",
           "max"
+        ],
+        "modes": [
+          "ultra"
         ]
       },
       "supportedInputModalities": [
@@ -4550,7 +4587,7 @@
       "type": "openai",
       "display_name": "GPT 6.2 Sol",
       "version": "gpt-6.2",
-      "description": "GPT-6.2 Astra is our go-to model for everyday work, from coding to powering agents at scale.",
+      "description": "GPT-6.2 Sol is our go-to model for everyday work, from coding to powering agents at scale.",
       "context_length": 500000,
       "max_completion_tokens": 128000,
       "supported_parameters": [
@@ -4563,6 +4600,9 @@
           "high",
           "xhigh",
           "max"
+        ],
+        "modes": [
+          "ultra"
         ]
       },
       "supportedInputModalities": [
@@ -4598,6 +4638,9 @@
           "high",
           "xhigh",
           "max"
+        ],
+        "modes": [
+          "ultra"
         ]
       },
       "supportedInputModalities": [
@@ -4633,6 +4676,9 @@
           "high",
           "xhigh",
           "max"
+        ],
+        "modes": [
+          "ultra"
         ]
       },
       "supportedInputModalities": [
@@ -4668,6 +4714,9 @@
           "high",
           "xhigh",
           "max"
+        ],
+        "modes": [
+          "ultra"
         ]
       },
       "supportedInputModalities": [
@@ -4703,6 +4752,9 @@
           "high",
           "xhigh",
           "max"
+        ],
+        "modes": [
+          "ultra"
         ]
       },
       "supportedInputModalities": [
@@ -4808,6 +4860,9 @@
           "high",
           "xhigh",
           "max"
+        ],
+        "modes": [
+          "ultra"
         ]
       },
       "supportedInputModalities": [
@@ -4842,6 +4897,9 @@
           "high",
           "xhigh",
           "max"
+        ],
+        "modes": [
+          "ultra"
         ]
       },
       "supportedInputModalities": [
@@ -4933,12 +4991,12 @@
     {
       "id": "gpt-6.3-astra",
       "object": "model",
-      "created": 1797015600,
+      "created": 1797033600,
       "owned_by": "openai",
       "type": "openai",
       "display_name": "GPT 6.3 Astra",
       "version": "gpt-6.3",
-      "description": "GPT-6.3 Astra is our most capable and intuitive model.",
+      "description": "GPT-6.3 Astra for complex coding and professional work.",
       "context_length": 272000,
       "max_completion_tokens": 128000,
       "supported_parameters": [
@@ -4951,11 +5009,16 @@
           "high",
           "xhigh",
           "max"
+        ],
+        "modes": [
+          "ultra",
+          "persistent"
         ]
       },
       "supportedInputModalities": [
         "text",
-        "image"
+        "image",
+        "audio"
       ],
       "supportedOutputModalities": [
         "text"
@@ -4986,6 +5049,9 @@
           "high",
           "xhigh",
           "max"
+        ],
+        "modes": [
+          "ultra"
         ]
       },
       "supportedInputModalities": [
@@ -5008,7 +5074,7 @@
       "type": "openai",
       "display_name": "GPT 6.2 Sol",
       "version": "gpt-6.2",
-      "description": "GPT-6.2 Astra is our go-to model for everyday work, from coding to powering agents at scale.",
+      "description": "GPT-6.2 Sol is our go-to model for everyday work, from coding to powering agents at scale.",
       "context_length": 500000,
       "max_completion_tokens": 128000,
       "supported_parameters": [
@@ -5021,6 +5087,9 @@
           "high",
           "xhigh",
           "max"
+        ],
+        "modes": [
+          "ultra"
         ]
       },
       "supportedInputModalities": [
@@ -5056,6 +5125,9 @@
           "high",
           "xhigh",
           "max"
+        ],
+        "modes": [
+          "ultra"
         ]
       },
       "supportedInputModalities": [
@@ -5091,6 +5163,9 @@
           "high",
           "xhigh",
           "max"
+        ],
+        "modes": [
+          "ultra"
         ]
       },
       "supportedInputModalities": [
@@ -5126,6 +5201,9 @@
           "high",
           "xhigh",
           "max"
+        ],
+        "modes": [
+          "ultra"
         ]
       },
       "supportedInputModalities": [
@@ -5161,6 +5239,9 @@
           "high",
           "xhigh",
           "max"
+        ],
+        "modes": [
+          "ultra"
         ]
       },
       "supportedInputModalities": [
@@ -5266,6 +5347,9 @@
           "high",
           "xhigh",
           "max"
+        ],
+        "modes": [
+          "ultra"
         ]
       },
       "supportedInputModalities": [
@@ -5300,6 +5384,9 @@
           "high",
           "xhigh",
           "max"
+        ],
+        "modes": [
+          "ultra"
         ]
       },
       "supportedInputModalities": [

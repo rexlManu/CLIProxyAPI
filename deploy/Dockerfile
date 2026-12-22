@@ -16,7 +16,7 @@ COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
 
-ARG VERSION=v8.1.21-earliest-reset
+ARG VERSION=v8.1.35-earliest-reset
 ARG COMMIT=none
 ARG BUILD_DATE=unknown
 RUN CGO_ENABLED=1 GOOS=linux go build -buildvcs=false -ldflags="-s -w -X 'main.Version=${VERSION}' -X 'main.Commit=${COMMIT}' -X 'main.BuildDate=${BUILD_DATE}'" -o /CLIProxyAPI ./cmd/server/
@@ -30,5 +30,4 @@ COPY --from=panel /panel/dist/index.html /opt/cliproxy-panel/management.html
 
 ENV TZ=Etc/UTC MANAGEMENT_STATIC_PATH=/opt/cliproxy-panel
 EXPOSE 8317
-# --local-model keeps the built-in catalogs, which list gpt-6.3-astra. Remove it once the official catalogs list that model.
-CMD ["./CLIProxyAPI", "--config", "/config/config.yaml", "--local-model"]
+CMD ["./CLIProxyAPI", "--config", "/config/config.yaml"]
