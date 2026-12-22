@@ -228,6 +228,7 @@ func TestUnreadablePoliciesRefuseEveryKey(t *testing.T) {
 	for name, content := range map[string]string{
 		"damaged":          "{broken\n",
 		"misspelled field": `{"id":"` + KeyID("k") + `","restrikt":true,"limits":{}}` + "\n",
+		"joined records":   `{"id":"` + KeyID("a") + `","limits":{}}{"id":"` + KeyID("k") + `","restrict":true,"limits":{}}` + "\n",
 	} {
 		t.Run(name, func(t *testing.T) {
 			dir := t.TempDir()
@@ -255,8 +256,9 @@ func TestLateCostIsChargedAndOutsideUsageExpires(t *testing.T) {
 	s.Observe("a", "claude", claude(10, 5, short, long), c.Time)
 	// The provider reports a long request before its tokens are known.
 	s.Observe("a", "claude", claude(20, 5, short, long), c.Time)
-	c.Time = c.Add(4 * time.Minute)
+	c.Time = c.Add(9 * time.Minute)
 	spend(s, "k", "a", 1000)
+	c.Time = c.Add(4 * time.Minute)
 	s.Observe("a", "claude", claude(20, 5, short, long), c.Time)
 	if got := own(); !near(got, 10) {
 		t.Fatalf("late cost = %v, want 10", got)

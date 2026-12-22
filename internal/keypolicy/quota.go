@@ -146,6 +146,10 @@ func (s *windowState) addCost(keyID string, cost float64, at time.Time) {
 		s.Unassigned = 0
 		s.SeenAt = s.ResetAt
 	}
+	if s.Unassigned > 0 && at.Sub(time.Unix(s.UnassignedAt, 0)) <= costDelay {
+		// The cost arrived in time. Keep the increase for the next reading.
+		s.UnassignedAt = at.Unix()
+	}
 	if s.Pending == nil {
 		s.Pending = make(map[string]float64)
 	}

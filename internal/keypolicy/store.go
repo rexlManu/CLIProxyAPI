@@ -340,6 +340,10 @@ func readLines[T any](path string) ([]T, error) {
 			if err = decoder.Decode(&value); err != nil {
 				return out, err
 			}
+			// Records joined on one line must not be dropped silently.
+			if _, err = decoder.Token(); !errors.Is(err, io.EOF) {
+				return out, fmt.Errorf("unexpected data after record %d", len(out)+1)
+			}
 			out = append(out, value)
 		}
 		if errors.Is(errRead, io.EOF) {
