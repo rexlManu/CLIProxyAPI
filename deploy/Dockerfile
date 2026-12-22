@@ -3,7 +3,7 @@ FROM docker.io/oven/bun:1.4.3 AS panel
 RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /panel
-ARG MANAGEMENT_UI_COMMIT=2b707cf402513e62cf33f01e9968ab906a1a5322
+ARG MANAGEMENT_UI_COMMIT=ee363b0b3456f37905c26a065a043bd81390da51
 RUN git init && git remote add origin https://github.com/rexlManu/Cli-Proxy-API-Management-Center.git && git fetch --depth 1 origin "${MANAGEMENT_UI_COMMIT}" && git checkout --detach FETCH_HEAD
 RUN bun install --frozen-lockfile
 RUN VERSION=quota-ledger-${MANAGEMENT_UI_COMMIT} bun run build
