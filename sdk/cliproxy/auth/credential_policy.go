@@ -1,10 +1,16 @@
 package auth
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/router-for-me/CLIProxyAPI/v8/internal/keypolicy"
+)
 
 const (
 	// CredentialPolicyCodexAlphaSearchV1 selects credentials supported by Codex Alpha Search.
 	CredentialPolicyCodexAlphaSearchV1 = "codex_alpha_search_v1"
+	// CredentialPolicyExternalProxy selects accounts of external CLIProxyAPI servers.
+	CredentialPolicyExternalProxy = "external_proxy"
 )
 
 // NormalizeCredentialPolicy accepts an omitted policy and preserves an unknown
@@ -14,6 +20,8 @@ func NormalizeCredentialPolicy(policy string) (string, bool) {
 	switch strings.ToLower(policy) {
 	case CredentialPolicyCodexAlphaSearchV1:
 		return CredentialPolicyCodexAlphaSearchV1, true
+	case CredentialPolicyExternalProxy:
+		return CredentialPolicyExternalProxy, true
 	case "":
 		return "", true
 	default:
@@ -34,6 +42,8 @@ func CredentialPolicyAllows(policy string, auth *Auth) bool {
 		return false
 	}
 	switch policy {
+	case CredentialPolicyExternalProxy:
+		return keypolicy.IsExternal(auth.ID)
 	case CredentialPolicyCodexAlphaSearchV1:
 		if !strings.EqualFold(strings.TrimSpace(auth.Provider), "codex") {
 			return false
