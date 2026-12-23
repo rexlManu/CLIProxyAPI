@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 )
 
@@ -64,6 +65,18 @@ func TestNormalizeBaseURL(t *testing.T) {
 		if got, err := NormalizeBaseURL(input); got != want || (err != nil) != (want == "") {
 			t.Errorf("%q = %q, %v; want %q", input, got, err, want)
 		}
+	}
+}
+
+func TestModelsAreSplitByProtocol(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"data":[{"id":"gpt-x","owned_by":"openai"},{"id":"team/claude-x","owned_by":"team"},{"id":"claude-y"}]}`))
+	}))
+	defer server.Close()
+	models, err := FetchModels(context.Background(), Proxy{BaseURL: server.URL})
+	want := []Model{{ID: "claude-y", Claude: true}, {ID: "gpt-x"}, {ID: "team/claude-x", Claude: true}}
+	if err != nil || !slices.Equal(models, want) {
+		t.Fatalf("models = %v, %v; want %v", models, err, want)
 	}
 }
 

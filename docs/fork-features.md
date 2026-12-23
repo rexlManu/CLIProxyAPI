@@ -211,7 +211,8 @@ Management API: `GET /v8/management/client-keys`,
 The External Proxies page adds other CLIProxyAPI servers with a name, endpoint, API
 key and management key. They stay separate from the own accounts: no client key can
 use one until its policy lists it on the API Keys page. This includes keys without
-a policy. Weight 0 makes an external proxy a backup. Key limits do not apply to it.
+a policy. A key can use the whole proxy, only its Claude models, or only the other
+models ("Only Codex"). Weight 0 makes an external proxy a backup. Key limits do not apply to it.
 
 Claude models are sent with the Claude protocol and all other models with the
 Responses protocol. The model list is read when a proxy is saved and then every ten

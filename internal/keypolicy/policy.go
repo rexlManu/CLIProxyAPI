@@ -111,30 +111,33 @@ func (p *Policy) hasWeights() bool {
 }
 
 func (p *Policy) allowsAccount(authID string) bool {
-	account, external := splitExternal(authID)
-	_, listed := p.Accounts[account]
-	return listed || (!p.Restrict && !external)
+	_, listed := p.rule(authID)
+	return listed || (!p.Restrict && !IsExternal(authID))
+}
+
+// rule returns the settings for an account. An external proxy can be listed as a
+// whole, or for one protocol only with the full account ID.
+func (p *Policy) rule(authID string) (Account, bool) {
+	if account, listed := p.Accounts[authID]; listed {
+		return account, true
+	}
+	if rest, external := strings.CutPrefix(authID, externalPrefix); external {
+		proxyID, _, _ := strings.Cut(rest, ":")
+		account, listed := p.Accounts[ExternalAccount(proxyID)]
+		return account, listed
+	}
+	return Account{}, false
 }
 
 const externalPrefix = "external:"
 
-// ExternalAccount is the account ID under which policies list an external proxy.
-// Its real accounts add a suffix per protocol.
+// ExternalAccount is the account ID under which policies list a whole external
+// proxy. Its real accounts add ":claude" or ":codex", and policies may list those.
 func ExternalAccount(proxyID string) string { return externalPrefix + proxyID }
 
 // IsExternal reports whether an account belongs to an external proxy. Those are
 // closed to every key whose policy does not list them.
 func IsExternal(authID string) bool { return strings.HasPrefix(authID, externalPrefix) }
-
-// splitExternal returns the ID that policies use for an account.
-func splitExternal(authID string) (account string, external bool) {
-	rest, external := strings.CutPrefix(authID, externalPrefix)
-	if !external {
-		return authID, false
-	}
-	proxyID, _, _ := strings.Cut(rest, ":")
-	return externalPrefix + proxyID, true
-}
 
 // KeyID returns the stable identifier of a client key.
 func KeyID(apiKey string) string {

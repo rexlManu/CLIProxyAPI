@@ -150,9 +150,8 @@ func (a *Access) PickWeighted(authIDs []string) (string, bool) {
 	total := 0
 	for _, id := range authIDs {
 		weight := 1
-		account, _ := splitExternal(id)
-		if configured := a.policy.Accounts[account].Weight; configured != nil {
-			weight = *configured
+		if rule, _ := a.policy.rule(id); rule.Weight != nil {
+			weight = *rule.Weight
 		}
 		weights[id] = weight
 		total += weight
