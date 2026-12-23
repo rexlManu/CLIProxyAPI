@@ -77,11 +77,16 @@ func FetchModels(ctx context.Context, proxy Proxy) ([]Model, error) {
 	models := make([]Model, 0, len(response.Data))
 	for _, model := range response.Data {
 		if id := strings.TrimSpace(model.ID); id != "" {
-			models = append(models, Model{ID: id, Claude: model.OwnedBy == "anthropic" || strings.HasPrefix(id, "claude-")})
+			models = append(models, Model{ID: id, Claude: model.OwnedBy == "anthropic" || isClaude(id)})
 		}
 	}
 	sortModels(models)
 	return models, nil
+}
+
+// isClaude also recognizes a credential prefix, as in "team/claude-opus-5-6".
+func isClaude(id string) bool {
+	return strings.HasPrefix(id[strings.LastIndex(id, "/")+1:], "claude-")
 }
 
 // Seat is one account on the external server. Fields that may hold secrets are left out.
