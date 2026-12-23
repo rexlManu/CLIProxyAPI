@@ -37,6 +37,11 @@ func (s *Server) registerManagementV8Routes() {
 	v8.GET("/client-keys", s.mgmt.GetClientKeys)
 	v8.GET("/client-keys/usage", s.mgmt.GetClientKeyUsage)
 	v8.PUT("/client-keys/:id/policy", s.mgmt.PutClientKeyPolicy)
+	v8.GET("/external-proxies", s.mgmt.GetExternalProxies)
+	v8.POST("/external-proxies", s.mgmt.SaveExternalProxy)
+	v8.PUT("/external-proxies/:id", s.mgmt.SaveExternalProxy)
+	v8.DELETE("/external-proxies/:id", s.mgmt.DeleteExternalProxy)
+	v8.GET("/external-proxies/:id/seats", s.mgmt.GetExternalProxySeats)
 	mgmtV8 := s.mgmtV8
 	if mgmtV8 == nil {
 		var authMgr *coreauth.Manager

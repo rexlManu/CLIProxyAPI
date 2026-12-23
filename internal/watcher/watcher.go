@@ -289,6 +289,9 @@ func (w *Watcher) RereadDiscardedFileSnapshot(auth *coreauth.Auth) {
 	w.rereadDiscardedFileSnapshot(auth)
 }
 
+// RefreshAuths applies account changes that have no config or credential file event.
+func (w *Watcher) RefreshAuths() { w.refreshAuthState(false) }
+
 // SnapshotCoreAuths converts current clients snapshot into core auth entries.
 func (w *Watcher) SnapshotCoreAuths() []*coreauth.Auth {
 	w.clientsMutex.RLock()

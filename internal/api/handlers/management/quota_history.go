@@ -178,7 +178,8 @@ func (h *Handler) recordQuotaHistory(ctx context.Context) {
 		if ctx.Err() != nil {
 			return
 		}
-		if auth == nil || auth.Disabled {
+		// API keys have no subscription quota and may belong to another server.
+		if auth == nil || auth.Disabled || auth.AuthKind() == coreauth.AuthKindAPIKey {
 			continue
 		}
 		var target string

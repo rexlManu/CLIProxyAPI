@@ -111,8 +111,29 @@ func (p *Policy) hasWeights() bool {
 }
 
 func (p *Policy) allowsAccount(authID string) bool {
-	_, listed := p.Accounts[authID]
-	return listed || !p.Restrict
+	account, external := splitExternal(authID)
+	_, listed := p.Accounts[account]
+	return listed || (!p.Restrict && !external)
+}
+
+const externalPrefix = "external:"
+
+// ExternalAccount is the account ID under which policies list an external proxy.
+// Its real accounts add a suffix per protocol.
+func ExternalAccount(proxyID string) string { return externalPrefix + proxyID }
+
+// IsExternal reports whether an account belongs to an external proxy. Those are
+// closed to every key whose policy does not list them.
+func IsExternal(authID string) bool { return strings.HasPrefix(authID, externalPrefix) }
+
+// splitExternal returns the ID that policies use for an account.
+func splitExternal(authID string) (account string, external bool) {
+	rest, external := strings.CutPrefix(authID, externalPrefix)
+	if !external {
+		return authID, false
+	}
+	proxyID, _, _ := strings.Cut(rest, ":")
+	return externalPrefix + proxyID, true
 }
 
 // KeyID returns the stable identifier of a client key.

@@ -8,10 +8,13 @@ import (
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/auth/copilot"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/config"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/constant"
+	"github.com/router-for-me/CLIProxyAPI/v8/internal/externalproxy"
+	"github.com/router-for-me/CLIProxyAPI/v8/internal/keypolicy"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/modelconfig"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/registry"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/runtime/executor/helps"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/thinking"
+	"github.com/router-for-me/CLIProxyAPI/v8/internal/watcher/synthesizer"
 	sdkAuth "github.com/router-for-me/CLIProxyAPI/v8/sdk/auth"
 	coreauth "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/auth"
 )
@@ -94,6 +97,14 @@ func (s *Service) registerModelsForAuthWithConfigAndCache(ctx context.Context, c
 	}
 	published := true
 	var models []*ModelInfo
+	if keypolicy.IsExternal(a.ID) {
+		// The other server decides what exists, so local catalogs and exclusions do not apply.
+		models = externalProxyModels(a)
+		if len(models) == 0 {
+			return s.unregisterModelsForAuthFenced(a, fence)
+		}
+		return s.registerResolvedModelsForAuthFenced(a, fence, provider, models)
+	}
 	switch provider {
 	case constant.Gemini:
 		models = registry.GetGeminiModels()
@@ -997,6 +1008,27 @@ func buildGeminiConfigModels(entry *config.GeminiKey) []*ModelInfo {
 		return nil
 	}
 	return buildConfigModels(entry.Models, "google", "gemini", "gemini")
+}
+
+func externalProxyModels(a *coreauth.Auth) []*ModelInfo {
+	for _, proxy := range externalproxy.Default().List() {
+		if !strings.HasPrefix(a.ID, keypolicy.ExternalAccount(proxy.ID)+":") {
+			continue
+		}
+		var claude []config.ClaudeModel
+		var codex []config.CodexModel
+		for _, id := range synthesizer.ExternalModelIDs(proxy, a.Provider) {
+			claude = append(claude, config.ClaudeModel{Name: id, Alias: id})
+			codex = append(codex, config.CodexModel{Name: id, Alias: id})
+		}
+		if a.Provider == "claude" {
+			return buildClaudeConfigModels(&config.ClaudeKey{Models: claude})
+		}
+		if len(codex) > 0 {
+			return buildCodexConfigModels(&config.CodexKey{Models: codex})
+		}
+	}
+	return nil
 }
 
 func buildClaudeConfigModels(entry *config.ClaudeKey) []*ModelInfo {

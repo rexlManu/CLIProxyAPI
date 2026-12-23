@@ -115,6 +115,7 @@ type WatcherWrapper struct {
 	rereadDiscardedFileSnapshot  func(auth *coreauth.Auth)
 	setPluginAuthParser          func(parser PluginAuthParser)
 	reloadConfigIfChanged        func()
+	refreshAuths                 func()
 }
 
 // Start proxies to the underlying watcher Start implementation.
@@ -139,6 +140,13 @@ func (w *WatcherWrapper) SetConfig(cfg *config.Config) {
 		return
 	}
 	w.setConfig(cfg)
+}
+
+// RefreshAuths applies account changes that have no config or credential file event.
+func (w *WatcherWrapper) RefreshAuths() {
+	if w != nil && w.refreshAuths != nil {
+		w.refreshAuths()
+	}
 }
 
 // ReloadConfigIfChanged asks the underlying watcher to reload config from disk.

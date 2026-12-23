@@ -156,6 +156,22 @@ func (s *windowState) addCost(keyID string, cost float64, at time.Time) {
 	s.Pending[keyID] += cost
 }
 
+// QuotaReading is the usage of one quota window in percent.
+type QuotaReading struct {
+	Window  string  `json:"window"`
+	Used    float64 `json:"used"`
+	ResetAt int64   `json:"reset_at"`
+}
+
+// ReadQuota returns the 5-hour and weekly usage from quota response headers.
+func ReadQuota(provider string, signals map[string]string, at time.Time) []QuotaReading {
+	out := []QuotaReading{}
+	for _, r := range parseSignals(provider, signals, at) {
+		out = append(out, QuotaReading{Window: windowNames[r.window], Used: r.used, ResetAt: r.resetAt})
+	}
+	return out
+}
+
 // parseSignals reads the 5-hour and weekly windows from quota response headers.
 func parseSignals(provider string, signals map[string]string, at time.Time) []reading {
 	headers := make(map[string]string, len(signals))

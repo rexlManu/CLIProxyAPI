@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/router-for-me/CLIProxyAPI/v8/internal/keypolicy"
 	coreauth "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/auth"
 )
 
@@ -90,7 +91,8 @@ func (h *Handler) GetAPIKeyUsage(c *gin.Context) {
 	now := time.Now()
 	out := make(map[string]map[string]apiKeyUsageEntry)
 	for _, auth := range manager.List() {
-		if auth == nil || isFileBackedUsageAuth(auth) {
+		// This response contains keys, and the keys of external proxies must stay on the server.
+		if auth == nil || isFileBackedUsageAuth(auth) || keypolicy.IsExternal(auth.ID) {
 			continue
 		}
 		kind, apiKey := auth.AccountInfo()
