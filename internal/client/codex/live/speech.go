@@ -76,7 +76,7 @@ func (h *Handler) Speech(c *gin.Context, raw []byte) {
 		writeLiveError(c, 503, "Codex auth unavailable")
 		return
 	}
-	target := h.directRealtimeURL(speechModel)
+	target := h.directRealtimeURL(speechModel, selected)
 	headers := directRealtimeHeaders(nil)
 	setAccountHeader(headers, selected)
 	req, err := h.authManager.NewHttpRequest(ctx, selected, http.MethodGet, websocketHTTPURL(target), nil, headers)

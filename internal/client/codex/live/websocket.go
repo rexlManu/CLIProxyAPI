@@ -10,6 +10,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gorilla/websocket"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/clienterror"
+	"github.com/router-for-me/CLIProxyAPI/v8/internal/keypolicy"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/logging"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/runtime/executor/helps"
 	"github.com/router-for-me/CLIProxyAPI/v8/sdk/api/handlers"
@@ -60,6 +61,11 @@ func (h *Handler) HandleDirectWebsocket(c *gin.Context) {
 	ctx = handlers.EnrichContextWithSessionHierarchy(ctx, selectionOpts.Headers, nil, nil)
 	selection, selected, errSelect := h.selectOAuth(ctx, selectionModel, selectionOpts)
 	if errSelect != nil {
+		if external := h.selectExternal(ctx, selectionOpts); external != nil {
+			selected, errSelect = external, nil
+		}
+	}
+	if errSelect != nil {
 		writeSelectionError(c, errSelect)
 		return
 	}
@@ -97,8 +103,8 @@ func (h *Handler) HandleDirectWebsocket(c *gin.Context) {
 	}
 	logging.SetGinCPATraceID(c, selected.EnsureIndex())
 
-	upstreamURL := h.directRealtimeURL(requestedModel)
 	dialUpstream := func(current *auth.Auth) (*websocket.Conn, *http.Response, error) {
+		upstreamURL := h.directRealtimeURL(requestedModel, current)
 		request, errRequest := http.NewRequestWithContext(ctx, http.MethodGet, websocketHTTPURL(upstreamURL), nil)
 		if errRequest != nil {
 			return nil, nil, errRequest
@@ -126,6 +132,15 @@ func (h *Handler) HandleDirectWebsocket(c *gin.Context) {
 	}
 
 	upstream, handshakeResponse, errDial := dialUpstream(selected)
+	if errDial != nil && selection == nil && !keypolicy.IsExternal(selected.ID) &&
+		handshakeResponse != nil && handshakeResponse.StatusCode == http.StatusTooManyRequests {
+		// The own account has just run out, and no earlier request has noticed it yet.
+		if external := h.selectExternal(ctx, selectionOpts); external != nil {
+			closeHandshakeBody(handshakeResponse, "own account without quota")
+			logging.SetGinCPATraceID(c, external.EnsureIndex())
+			upstream, handshakeResponse, errDial = dialUpstream(external)
+		}
+	}
 	if errDial != nil {
 		status := clienterror.HTTPStatusFromErrorOr(errDial, http.StatusBadGateway)
 		helpConfig := h.currentConfig()
@@ -249,10 +264,25 @@ func realtimeSessionUpdate(session json.RawMessage) (json.RawMessage, error) {
 	return json.Marshal(update)
 }
 
-func (h *Handler) directRealtimeURL(model string) string {
+// selectExternal returns an external proxy the client key may use for Codex, or nil.
+func (h *Handler) selectExternal(ctx context.Context, opts coreexecutor.Options) *auth.Auth {
+	external, err := h.authManager.SelectAuthWithCredentialPolicy(ctx, "codex", "", auth.CredentialPolicyExternalProxy, opts)
+	if err != nil {
+		return nil
+	}
+	return external
+}
+
+// directRealtimeURL points to the realtime endpoint of OpenAI or of an external proxy.
+func (h *Handler) directRealtimeURL(model string, selected *auth.Auth) string {
+	base := h.sidebandAPIBaseURL
+	if keypolicy.IsExternal(selected.ID) {
+		// The dialer needs a websocket scheme: http becomes ws, and https becomes wss.
+		base = "ws" + strings.TrimPrefix(selected.Attributes["base_url"], "http")
+	}
 	values := make(url.Values)
 	values.Set("model", strings.TrimSpace(model))
-	return strings.TrimRight(h.sidebandAPIBaseURL, "/") + "/realtime?" + values.Encode()
+	return strings.TrimRight(base, "/") + "/realtime?" + values.Encode()
 }
 
 func directRealtimeHeaders(source http.Header) http.Header {

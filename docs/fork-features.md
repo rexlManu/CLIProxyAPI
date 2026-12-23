@@ -223,6 +223,10 @@ The management key is only used to read seats and their limits. If a Claude or C
 seat has no reading from the last ten minutes, the other server is asked to query
 the provider with its own token. Servers with only the v0 management API work too.
 
+Realtime audio over WebSocket (`GET /v1/realtime`) uses an own Codex account first and
+an external proxy when no own account is available or it has no quota left. The other
+Codex Live endpoints and Codex Alpha Search only use own accounts.
+
 Both keys are stored in `external-proxies.jsonl` in the auth directory with mode 0600.
 Redirects are not followed, and a new endpoint needs new keys, so keys never reach
 another server.
