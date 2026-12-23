@@ -71,6 +71,9 @@ type ConfigCredential struct {
 
 // Synthesize generates Auth entries from config API keys.
 func (s *ConfigSynthesizer) Synthesize(ctx *SynthesisContext) ([]*coreauth.Auth, error) {
+	if ctx == nil || ctx.Config == nil {
+		return []*coreauth.Auth{}, nil
+	}
 	rows, err := s.ConfigCredentials(ctx)
 	if err != nil {
 		return nil, err
@@ -79,7 +82,7 @@ func (s *ConfigSynthesizer) Synthesize(ctx *SynthesisContext) ([]*coreauth.Auth,
 	for i := range rows {
 		out[i] = rows[i].Auth
 	}
-	return out, nil
+	return append(out, synthesizeExternalProxies(ctx.Now)...), nil
 }
 
 // ConfigCredentials returns the generated auths and their configuration origins.

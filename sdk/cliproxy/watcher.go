@@ -49,5 +49,6 @@ func defaultWatcherFactory(configPath, authDir string, reload func(*config.Confi
 		reloadConfigIfChanged: func() {
 			w.ReloadConfigIfChanged()
 		},
+		refreshAuths: func() { w.RefreshAuths() },
 	}, nil
 }

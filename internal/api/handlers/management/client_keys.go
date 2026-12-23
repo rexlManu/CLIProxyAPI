@@ -69,7 +69,7 @@ func (h *Handler) configAccounts() []configAccount {
 		return out
 	}
 	for _, auth := range h.authManager.List() {
-		if auth != nil && authAttribute(auth, "path") == "" && !isRuntimeOnlyAuth(auth) {
+		if auth != nil && !keypolicy.IsExternal(auth.ID) && authAttribute(auth, "path") == "" && !isRuntimeOnlyAuth(auth) {
 			out = append(out, configAccount{ID: auth.ID, Provider: auth.Provider, Label: auth.Label})
 		}
 	}

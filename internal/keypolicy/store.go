@@ -1,22 +1,17 @@
 package keypolicy
 
 import (
-	"bufio"
-	"bytes"
 	"cmp"
 	"context"
 	"errors"
 	"fmt"
-	"io"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
 	"time"
 
-	"github.com/MoeForge/moego/json"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/misc"
+	"github.com/router-for-me/CLIProxyAPI/v8/internal/jsonlines"
 	"github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/usage"
 	log "github.com/sirupsen/logrus"
 )
@@ -74,7 +69,7 @@ func (s *Store) Open(dir string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.dir = dir
-	policies, err := readLines[Policy](filepath.Join(dir, policiesFile))
+	policies, err := jsonlines.Read[Policy](filepath.Join(dir, policiesFile))
 	if err == nil {
 		for _, policy := range policies {
 			if errValidate := policy.Validate(); errValidate != nil {
@@ -90,7 +85,7 @@ func (s *Store) Open(dir string) error {
 	}
 
 	// Shares and usage are statistics. A damaged file is reported but not fatal.
-	accounts, err := readLines[accountState](filepath.Join(dir, sharesFile))
+	accounts, err := jsonlines.Read[accountState](filepath.Join(dir, sharesFile))
 	if err != nil {
 		log.WithError(err).Warn("api key policies: quota shares could not be read")
 	}
@@ -104,7 +99,7 @@ func (s *Store) Open(dir string) error {
 		return fmt.Errorf("list usage files: %w", err)
 	}
 	for _, file := range files {
-		rows, errRead := readLines[UsageRow](file)
+		rows, errRead := jsonlines.Read[UsageRow](file)
 		if errRead != nil {
 			log.WithError(errRead).Warnf("api key policies: %s could not be read completely", filepath.Base(file))
 		}
@@ -141,7 +136,7 @@ func (s *Store) Flush() error {
 		return err
 	}
 	for path, data := range files {
-		if errWrite := writeFile(path, data); errWrite != nil {
+		if errWrite := jsonlines.Write(path, data); errWrite != nil {
 			// Everything is encoded again on the next flush.
 			s.mu.Lock()
 			s.dirtyShares = true
@@ -170,14 +165,14 @@ func (s *Store) encodeChanges() (map[string][]byte, error) {
 			accounts = append(accounts, account)
 		}
 		slices.SortFunc(accounts, func(a, b *accountState) int { return cmp.Compare(a.ID, b.ID) })
-		data, err := encodeLines(accounts)
+		data, err := jsonlines.Encode(accounts)
 		if err != nil {
 			return nil, err
 		}
 		files[filepath.Join(s.dir, sharesFile)] = data
 	}
 	for month := range s.dirtyMonths {
-		data, err := encodeLines(s.usageRows(month, ""))
+		data, err := jsonlines.Encode(s.usageRows(month, ""))
 		if err != nil {
 			return nil, err
 		}
@@ -209,11 +204,11 @@ func (s *Store) Put(policy Policy) error {
 	slices.SortFunc(next, func(a, b *Policy) int { return cmp.Compare(a.ID, b.ID) })
 	// Save first, so a restriction is never active in memory only.
 	if s.dir != "" {
-		data, err := encodeLines(next)
+		data, err := jsonlines.Encode(next)
 		if err != nil {
 			return err
 		}
-		if err = writeFile(filepath.Join(s.dir, policiesFile), data); err != nil {
+		if err = jsonlines.Write(filepath.Join(s.dir, policiesFile), data); err != nil {
 			return err
 		}
 	}
@@ -237,7 +232,7 @@ func (s *Store) Policy(id string) (Policy, bool) {
 func (s *Store) Observe(authID, provider string, signals map[string]string, at time.Time) {
 	provider = strings.ToLower(strings.TrimSpace(provider))
 	readings := parseSignals(provider, signals, at)
-	if len(readings) == 0 {
+	if len(readings) == 0 || IsExternal(authID) {
 		return
 	}
 	s.mu.Lock()
@@ -317,60 +312,4 @@ func (s *Store) usageRows(month, since string) []UsageRow {
 		return cmp.Or(cmp.Compare(a.Day, b.Day), cmp.Compare(a.Key, b.Key), cmp.Compare(a.Auth, b.Auth), cmp.Compare(a.Model, b.Model))
 	})
 	return rows
-}
-
-func readLines[T any](path string) ([]T, error) {
-	file, err := os.Open(path)
-	if errors.Is(err, os.ErrNotExist) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = file.Close() }()
-	var out []T
-	reader := bufio.NewReader(file)
-	for {
-		line, errRead := reader.ReadBytes('\n')
-		if len(bytes.TrimSpace(line)) > 0 {
-			var value T
-			decoder := json.NewDecoder(bytes.NewReader(line))
-			// A misspelled policy field must fail instead of lifting a restriction.
-			decoder.DisallowUnknownFields()
-			if err = decoder.Decode(&value); err != nil {
-				return out, err
-			}
-			// Records joined on one line must not be dropped silently.
-			if _, err = decoder.Token(); !errors.Is(err, io.EOF) {
-				return out, fmt.Errorf("unexpected data after record %d", len(out)+1)
-			}
-			out = append(out, value)
-		}
-		if errors.Is(errRead, io.EOF) {
-			return out, nil
-		}
-		if errRead != nil {
-			return out, errRead
-		}
-	}
-}
-
-func encodeLines[T any](values []T) ([]byte, error) {
-	var data bytes.Buffer
-	for _, value := range values {
-		line, err := json.Marshal(value)
-		if err != nil {
-			return nil, fmt.Errorf("encode line: %w", err)
-		}
-		data.Write(line)
-		data.WriteByte('\n')
-	}
-	return data.Bytes(), nil
-}
-
-func writeFile(path string, data []byte) error {
-	if err := misc.WriteFileAtomic(path, data, 0o600); err != nil {
-		return fmt.Errorf("write %s: %w", filepath.Base(path), err)
-	}
-	return nil
 }

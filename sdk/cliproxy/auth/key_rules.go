@@ -15,7 +15,7 @@ import (
 )
 
 // keyRules applies the policy of the requesting client key during one selection
-// and remembers why accounts were refused. A nil value allows every account.
+// and remembers why accounts were refused. A nil value allows every own account.
 type keyRules struct {
 	access *keypolicy.Access
 	mu     sync.Mutex
@@ -38,7 +38,8 @@ func ClientKeyAllows(ctx context.Context, auth *Auth) bool {
 
 func (r *keyRules) allows(auth *Auth) bool {
 	if r == nil {
-		return true
+		// External proxies need an explicit permission, so a key without rules has none.
+		return !keypolicy.IsExternal(auth.ID)
 	}
 	block := r.access.Check(auth.ID, strings.ToLower(strings.TrimSpace(auth.Provider)))
 	if block == nil {

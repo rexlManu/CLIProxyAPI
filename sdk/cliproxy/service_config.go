@@ -6,8 +6,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/router-for-me/CLIProxyAPI/v8/internal/externalproxy"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/registry"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/runtime/executor/helps"
+	"github.com/router-for-me/CLIProxyAPI/v8/internal/util"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/watcher/synthesizer"
 	coreauth "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/auth"
 	"github.com/router-for-me/CLIProxyAPI/v8/sdk/config"
@@ -342,6 +344,21 @@ func (s *Service) reloadConfigFromWatcher() bool {
 		return false
 	}
 	return w.ReloadConfigIfChanged()
+}
+
+// openExternalProxies loads the external proxies and applies later changes to them.
+func (s *Service) openExternalProxies(cfg *config.Config) {
+	if cfg == nil {
+		return
+	}
+	dir, err := util.ResolveAuthDir(cfg.AuthDir)
+	if err == nil && dir != "" {
+		err = externalproxy.Default().Open(dir)
+	}
+	if err != nil {
+		log.WithError(err).Error("external proxies are unavailable")
+	}
+	externalproxy.Default().OnChange(func() { s.currentWatcher().RefreshAuths() })
 }
 
 func (s *Service) registerConfigAPIKeyAuths(ctx context.Context, cfg *config.Config) {

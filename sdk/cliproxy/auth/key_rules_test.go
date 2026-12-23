@@ -239,3 +239,53 @@ func TestClientKeyAllowsFollowsPolicyChanges(t *testing.T) {
 		t.Fatal("the removed account is still allowed")
 	}
 }
+
+// External proxies belong to somebody else, so only an explicit permission opens them.
+func TestExternalProxyNeedsExplicitPermission(t *testing.T) {
+	zero := 0
+	for name, selector := range keyRulesSelectors() {
+		t.Run(name, func(t *testing.T) {
+			own, external := "own-"+name, "external:"+name+":claude"
+			listed := map[string]keypolicy.Account{keypolicy.ExternalAccount(name): {}}
+			run := func(key string, policy *keypolicy.Policy, authIDs ...string) (map[string]int, error) {
+				manager, executor := newKeyRulesManager(t, selector(), authIDs...)
+				ctx := context.Background()
+				if key != "" {
+					ctx = usage.WithAPIKey(ctx, key)
+				}
+				if policy != nil {
+					setKeyPolicy(t, key, *policy)
+				}
+				var err error
+				for i := range 6 {
+					opts := cliproxyexecutor.Options{Headers: http.Header{"X-Session-Id": {strconv.Itoa(i)}}, OriginalRequest: []byte("{}")}
+					if _, errRun := manager.Execute(ctx, []string{"claude"}, cliproxyexecutor.Request{Model: keyRulesModel, Payload: []byte("{}")}, opts); errRun != nil {
+						err = errRun
+					}
+				}
+				return executor.used, err
+			}
+			for label, policy := range map[string]*keypolicy.Policy{
+				"no policy": nil, "label only": {Label: "x"}, "own rules": {Accounts: map[string]keypolicy.Account{own: {Weight: &zero}}},
+				"other proxy": {Accounts: map[string]keypolicy.Account{keypolicy.ExternalAccount(name + "2"): {}}},
+			} {
+				if used, err := run("closed-"+label, policy, external, own); err != nil || used[external] != 0 {
+					t.Fatalf("%s: used = %v, err = %v; want only the own account", label, used, err)
+				}
+				if used, err := run("alone-"+label, policy, external); err == nil || used[external] != 0 {
+					t.Fatalf("%s: used = %v, err = %v; want a refusal", label, used, err)
+				}
+			}
+			if used, err := run("", nil, external); err == nil || used[external] != 0 {
+				t.Fatalf("no client key: used = %v, err = %v; want a refusal", used, err)
+			}
+			if used, err := run("only", &keypolicy.Policy{Restrict: true, Accounts: listed}, external, own); err != nil || used[own] != 0 || used[external] != 6 {
+				t.Fatalf("external only: used = %v, err = %v", used, err)
+			}
+			backup := map[string]keypolicy.Account{keypolicy.ExternalAccount(name): {Weight: &zero}}
+			if used, err := run("backup", &keypolicy.Policy{Accounts: backup}, external, own); err != nil || used[external] != 0 {
+				t.Fatalf("backup was used first: %v, %v", used, err)
+			}
+		})
+	}
+}

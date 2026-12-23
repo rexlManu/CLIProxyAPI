@@ -45,6 +45,10 @@ func (a *Access) Check(authID, provider string) *Block {
 	if !a.policy.allowsAccount(authID) {
 		return &Block{Message: "This API key has no access to an account that can serve this request"}
 	}
+	if IsExternal(authID) {
+		// Limits follow our own quota readings, which do not exist for external seats.
+		return nil
+	}
 	a.store.mu.Lock()
 	defer a.store.mu.Unlock()
 	now := a.store.now()
@@ -146,7 +150,8 @@ func (a *Access) PickWeighted(authIDs []string) (string, bool) {
 	total := 0
 	for _, id := range authIDs {
 		weight := 1
-		if configured := a.policy.Accounts[id].Weight; configured != nil {
+		account, _ := splitExternal(id)
+		if configured := a.policy.Accounts[account].Weight; configured != nil {
 			weight = *configured
 		}
 		weights[id] = weight

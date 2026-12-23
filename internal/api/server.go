@@ -387,6 +387,7 @@ func (s *Server) Start() error {
 	// Policies must be loaded before the first request can select an account.
 	s.mgmt.StartClientKeyPolicies(historyCtx)
 	s.mgmt.StartQuotaHistory(historyCtx)
+	go s.mgmt.RefreshExternalModels(historyCtx)
 
 	httpErrCh := make(chan error, 1)
 	acceptErrCh := make(chan error, 1)
