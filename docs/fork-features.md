@@ -233,12 +233,3 @@ another server.
 
 Management API: `GET` and `POST /v8/management/external-proxies`, `PUT` and `DELETE`
 on `/{id}`, and `GET /{id}/seats`. None of them returns a key.
-
-## Claude Opus 5.6 and Sonnet 5.6
-
-The fork includes upstream PR
-[#9248](https://github.com/router-for-me/CLIProxyAPI/pull/9248) before upstream
-merges it. Both models accept only adaptive thinking, and the PR adds their
-beta headers, forced tool-use handling, and thinking-block rules. The model
-list itself comes from the remote catalog. Drop this note after an upstream
-sync that includes the PR.
