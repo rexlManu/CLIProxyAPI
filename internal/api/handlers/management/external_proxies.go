@@ -37,7 +37,9 @@ type externalProxyView struct {
 
 // externalSeatView is one account of an external proxy with its limits.
 type externalSeatView struct {
-	ID       string                   `json:"id"`
+	ID string `json:"id"`
+	// Account is the ID that usage rows of this proxy refer to.
+	Account  string                   `json:"account"`
 	Provider string                   `json:"provider"`
 	Name     string                   `json:"name"`
 	Plan     string                   `json:"plan,omitempty"`
@@ -183,6 +185,48 @@ func (h *Handler) GetExternalProxySeats(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"seats": views})
 }
 
+// GetExternalProxyUsage returns this server's own usage of an external proxy, split
+// by its seats. Query: since=<YYYY-MM-DD>, default 30 days. Rows are null when the
+// other server records no usage.
+func (h *Handler) GetExternalProxyUsage(c *gin.Context) {
+	since, ok := usageSince(c)
+	if !ok {
+		return
+	}
+	forwardExternal(h, c, "rows", func(ctx context.Context, proxy externalproxy.Proxy) ([]keypolicy.UsageRow, error) {
+		return externalproxy.FetchUsage(ctx, proxy, since)
+	})
+}
+
+// GetExternalProxyQuotaHistory returns the quota samples an external proxy recorded
+// for its seats. Query: since=<unix seconds>, default 24 hours.
+func (h *Handler) GetExternalProxyQuotaHistory(c *gin.Context) {
+	since := historySince(c)
+	forwardExternal(h, c, "samples", func(ctx context.Context, proxy externalproxy.Proxy) (json.RawMessage, error) {
+		return externalproxy.FetchQuotaHistory(ctx, proxy, since)
+	})
+}
+
+// forwardExternal answers with what fetch reads from the proxy in the path. Servers
+// that do not know the feature are no error, their field is null.
+func forwardExternal[T any](h *Handler, c *gin.Context, field string, fetch func(context.Context, externalproxy.Proxy) (T, error)) {
+	proxy, err := externalproxy.Default().Get(c.Param("id"))
+	if err != nil {
+		h.externalProxyError(c, err)
+		return
+	}
+	value, err := fetch(c.Request.Context(), proxy)
+	var status *externalproxy.StatusError
+	switch {
+	case errors.As(err, &status) && status.Status == http.StatusNotFound:
+		c.JSON(http.StatusOK, gin.H{field: nil})
+	case err != nil:
+		c.JSON(http.StatusBadGateway, gin.H{"error": err.Error()})
+	default:
+		c.JSON(http.StatusOK, gin.H{field: value})
+	}
+}
+
 func viewExternalSeat(ctx context.Context, proxy externalproxy.Proxy, seat externalproxy.Seat) externalSeatView {
 	provider := strings.ToLower(seat.Provider)
 	accountID, plan := seat.CodexClaims()
@@ -193,7 +237,7 @@ func viewExternalSeat(ctx context.Context, proxy externalproxy.Proxy, seat exter
 		}
 	}
 	view := externalSeatView{
-		ID: seat.Index, Provider: provider, Name: name, Plan: plan,
+		ID: seat.Index, Account: seat.ID, Provider: provider, Name: name, Plan: plan,
 		Disabled: seat.Disabled, Status: seat.Status, Quota: []keypolicy.QuotaReading{},
 	}
 	now := time.Now()

@@ -219,9 +219,14 @@ Responses protocol. The model list is read when a proxy is saved and then every 
 minutes. Until a key may use the proxy, a request for a model that only exists there
 is refused.
 
-The management key is only used to read seats and their limits. If a Claude or Codex
+The management key is only used to read seats, their limits and their usage. If a Claude or Codex
 seat has no reading from the last ten minutes, the other server is asked to query
 the provider with its own token. Servers with only the v0 management API work too.
+
+If the other server runs this fork, the panel also shows how much of each of its seats
+this server used, and the recorded quota history of its seats. Usage of other keys of
+that server is dropped before it reaches the panel. Other servers only report the total
+per external proxy, which this server counts itself.
 
 Realtime audio over WebSocket (`GET /v1/realtime`) uses an own Codex account first and
 an external proxy when no own account is available or it has no quota left. The other
@@ -232,4 +237,5 @@ Redirects are not followed, and a new endpoint needs new keys, so keys never rea
 another server.
 
 Management API: `GET` and `POST /v8/management/external-proxies`, `PUT` and `DELETE`
-on `/{id}`, and `GET /{id}/seats`. None of them returns a key.
+on `/{id}`, and `GET` on `/{id}/seats`, `/{id}/usage?since=YYYY-MM-DD` and
+`/{id}/quota-history?since=<unix seconds>`. None of them returns a key.

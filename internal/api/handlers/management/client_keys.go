@@ -78,12 +78,19 @@ func (h *Handler) configAccounts() []configAccount {
 
 // GetClientKeyUsage returns daily usage rows. Query: since=<YYYY-MM-DD>, default 30 days.
 func (h *Handler) GetClientKeyUsage(c *gin.Context) {
+	if since, ok := usageSince(c); ok {
+		c.JSON(http.StatusOK, gin.H{"rows": keypolicy.Default().Usage(since)})
+	}
+}
+
+// usageSince reads the first day of a usage request and answers invalid ones.
+func usageSince(c *gin.Context) (string, bool) {
 	since := c.DefaultQuery("since", time.Now().UTC().AddDate(0, 0, -29).Format(time.DateOnly))
 	if _, err := time.Parse(time.DateOnly, since); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "since must be a date like 2026-01-31"})
-		return
+		return "", false
 	}
-	c.JSON(http.StatusOK, gin.H{"rows": keypolicy.Default().Usage(since)})
+	return since, true
 }
 
 // PutClientKeyPolicy replaces the policy of one key.

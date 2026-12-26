@@ -267,13 +267,7 @@ func (h *Handler) GetQuotaHistory(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{"samples": []QuotaSample{}})
 		return
 	}
-	since := time.Now().Add(-24 * time.Hour).Unix()
-	if raw := c.Query("since"); raw != "" {
-		if v, err := strconv.ParseInt(raw, 10, 64); err == nil {
-			since = v
-		}
-	}
-	samples, err := h.quotaHistory.read(since)
+	samples, err := h.quotaHistory.read(historySince(c))
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to read quota history"})
 		return
@@ -282,4 +276,11 @@ func (h *Handler) GetQuotaHistory(c *gin.Context) {
 		samples = []QuotaSample{}
 	}
 	c.JSON(http.StatusOK, gin.H{"samples": samples})
+}
+
+func historySince(c *gin.Context) int64 {
+	if since, err := strconv.ParseInt(c.Query("since"), 10, 64); err == nil {
+		return since
+	}
+	return time.Now().Add(-24 * time.Hour).Unix()
 }

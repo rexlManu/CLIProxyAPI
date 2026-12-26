@@ -22,9 +22,14 @@ func TestExternalProxyEndpointsNeverReturnKeys(t *testing.T) {
 		case "GET /v1/models Bearer " + apiKey:
 			_, _ = w.Write([]byte(`{"data":[{"id":"claude-x","owned_by":"anthropic"},{"id":"gpt-x","owned_by":"openai"}]}`))
 		case "GET /v8/management/credentials Bearer " + managementKey:
-			_, _ = w.Write([]byte(`{"files":[{"auth_index":"7","provider":"claude","email":"a@b.c","account":"hidden"}]}`))
+			_, _ = w.Write([]byte(`{"files":[{"id":"seat.json","auth_index":"7","provider":"claude","email":"a@b.c","account":"hidden"}]}`))
 		case "POST /v8/management/requests/api-call Bearer " + managementKey:
 			_, _ = w.Write([]byte(`{"status_code":200,"body":"{\"seven_day\":{\"utilization\":42,\"resets_at\":\"2099-01-01T00:00:00Z\"}}"}`))
+		case "GET /v8/management/client-keys/usage Bearer " + managementKey:
+			_, _ = w.Write([]byte(`{"rows":[{"day":"2026-12-26","key":"` + keypolicy.KeyID(apiKey) + `","auth":"seat.json","model":"claude-x","requests":3,"output":7},` +
+				`{"day":"2026-12-26","key":"someone-else","auth":"seat.json","model":"claude-x","requests":99}]}`))
+		case "GET /v8/management/quota/history Bearer " + managementKey:
+			w.WriteHeader(http.StatusNotFound)
 		default:
 			w.WriteHeader(http.StatusUnauthorized)
 		}
@@ -39,6 +44,8 @@ func TestExternalProxyEndpointsNeverReturnKeys(t *testing.T) {
 	router.PUT("/p/:id", h.SaveExternalProxy)
 	router.DELETE("/p/:id", h.DeleteExternalProxy)
 	router.GET("/p/:id/seats", h.GetExternalProxySeats)
+	router.GET("/p/:id/usage", h.GetExternalProxyUsage)
+	router.GET("/p/:id/quota-history", h.GetExternalProxyQuotaHistory)
 	router.GET("/usage", h.GetAPIKeyUsage)
 	call := func(method, path, body string) (int, string) {
 		t.Helper()
@@ -69,6 +76,15 @@ func TestExternalProxyEndpointsNeverReturnKeys(t *testing.T) {
 	call(http.MethodGet, "/usage", "")
 	if _, body = call(http.MethodGet, "/p/"+id+"/seats", ""); ojson.Get(body, "seats.0.quota.0.used").Int() != 42 {
 		t.Fatalf("seats = %s, want the weekly usage", body)
+	}
+	if ojson.Get(body, "seats.0.account").String() != "seat.json" {
+		t.Fatalf("seats = %s, want the credential ID that usage rows refer to", body)
+	}
+	if _, body = call(http.MethodGet, "/p/"+id+"/usage", ""); ojson.Get(body, "rows.#").Int() != 1 || ojson.Get(body, "rows.0.requests").Int() != 3 {
+		t.Fatalf("usage = %s, want only the rows of our own key", body)
+	}
+	if code, body = call(http.MethodGet, "/p/"+id+"/quota-history", ""); code != http.StatusOK || body != `{"samples":null}` {
+		t.Fatalf("history of a server without it = %d %s, want null", code, body)
 	}
 	if code, body = call(http.MethodPut, "/p/"+id, `{"name":"Renamed","base_url":"`+remote.URL+`"}`); code != http.StatusOK {
 		t.Fatalf("rename = %d %s", code, body)
