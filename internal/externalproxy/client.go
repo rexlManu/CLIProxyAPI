@@ -6,10 +6,12 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
 	"github.com/MoeForge/moego/json"
+	"github.com/router-for-me/CLIProxyAPI/v8/internal/keypolicy"
 )
 
 const maxResponseBytes = 16 << 20
@@ -32,7 +34,7 @@ var client = &http.Client{
 	CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 }
 
-func call(ctx context.Context, method, url, key string, body, out any) error {
+func call(ctx context.Context, method, target, key string, body, out any) error {
 	var payload io.Reader
 	if body != nil {
 		data, err := json.Marshal(body)
@@ -41,7 +43,7 @@ func call(ctx context.Context, method, url, key string, body, out any) error {
 		}
 		payload = bytes.NewReader(data)
 	}
-	req, err := http.NewRequestWithContext(ctx, method, url, payload)
+	req, err := http.NewRequestWithContext(ctx, method, target, payload)
 	if err != nil {
 		return fmt.Errorf("create request: %w", err)
 	}
@@ -91,6 +93,8 @@ func isClaude(id string) bool {
 
 // Seat is one account on the external server. Fields that may hold secrets are left out.
 type Seat struct {
+	// ID is the credential ID, which usage rows refer to.
+	ID       string `json:"id"`
 	Index    string `json:"auth_index"`
 	Provider string `json:"provider"`
 	Name     string `json:"name"`
@@ -153,4 +157,35 @@ func FetchThroughSeat(ctx context.Context, proxy Proxy, seat Seat, url string, h
 		return nil, &StatusError{Status: response.StatusCode}
 	}
 	return []byte(response.Body), nil
+}
+
+// FetchUsage returns what this server's API key used on the external server, by
+// day, seat and model. Usage of other keys is left out. Servers without the
+// usage history answer with status 404.
+func FetchUsage(ctx context.Context, proxy Proxy, since string) ([]keypolicy.UsageRow, error) {
+	var response struct {
+		Rows []keypolicy.UsageRow `json:"rows"`
+	}
+	target := proxy.BaseURL + "/v8/management/client-keys/usage?since=" + url.QueryEscape(since)
+	if err := call(ctx, http.MethodGet, target, proxy.ManagementKey, nil, &response); err != nil {
+		return nil, err
+	}
+	keyID := keypolicy.KeyID(proxy.APIKey)
+	rows := []keypolicy.UsageRow{}
+	for _, row := range response.Rows {
+		if row.Key == keyID {
+			rows = append(rows, row)
+		}
+	}
+	return rows, nil
+}
+
+// FetchQuotaHistory returns the recorded quota samples of the external server as they are.
+func FetchQuotaHistory(ctx context.Context, proxy Proxy, since int64) (json.RawMessage, error) {
+	var response struct {
+		Samples json.RawMessage `json:"samples"`
+	}
+	target := fmt.Sprintf("%s/v8/management/quota/history?since=%d", proxy.BaseURL, since)
+	err := call(ctx, http.MethodGet, target, proxy.ManagementKey, nil, &response)
+	return response.Samples, err
 }

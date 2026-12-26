@@ -42,6 +42,8 @@ func (s *Server) registerManagementV8Routes() {
 	v8.PUT("/external-proxies/:id", s.mgmt.SaveExternalProxy)
 	v8.DELETE("/external-proxies/:id", s.mgmt.DeleteExternalProxy)
 	v8.GET("/external-proxies/:id/seats", s.mgmt.GetExternalProxySeats)
+	v8.GET("/external-proxies/:id/usage", s.mgmt.GetExternalProxyUsage)
+	v8.GET("/external-proxies/:id/quota-history", s.mgmt.GetExternalProxyQuotaHistory)
 	mgmtV8 := s.mgmtV8
 	if mgmtV8 == nil {
 		var authMgr *coreauth.Manager
