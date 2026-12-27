@@ -63,6 +63,7 @@ func (s *Server) setupRoutes() {
 	openaiResponsesHandlers.AccessManager = s.accessManager
 	s.codexLiveHandler = codexlive.NewHandler(s.handlers.AuthManager, s.cfg)
 	openaiHandlers.RealtimeSpeech = s.codexLiveHandler.Speech
+	openaiResponsesHandlers.RealtimeTranscription = s.codexLiveHandler.Transcribe
 	s.museCodeHandler = musecode.NewHandler(s.handlers.AuthManager, s.cfg)
 	s.museCodeHandler.SetModelListHooks(s.loadMuseCodeHomeModels, s.writeModelListResponse)
 

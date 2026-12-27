@@ -52,7 +52,8 @@ func TestSpeech(t *testing.T) {
 					t.Error("missing text")
 				}
 				_, response, err := conn.ReadMessage()
-				if err != nil || ojson.GetBytes(response, "type").String() != "response.create" {
+				if err != nil || ojson.GetBytes(response, "type").String() != "response.create" ||
+					ojson.GetBytes(response, "response.reasoning.effort").String() != "minimal" {
 					t.Error("missing response request")
 				}
 				if tc.options == "" && ojson.GetBytes(response, "response.audio.output.voice").String() != "marin" {
