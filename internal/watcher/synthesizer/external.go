@@ -15,7 +15,7 @@ import (
 func ExternalModelIDs(proxy externalproxy.Proxy, provider string) []string {
 	var ids []string
 	for _, model := range proxy.Models {
-		if model.Claude == (provider == "claude") {
+		if model.Provider() == provider {
 			ids = append(ids, model.ID)
 		}
 	}
@@ -30,7 +30,11 @@ func synthesizeExternalProxies(now time.Time) []*coreauth.Auth {
 		if proxy.Disabled {
 			continue
 		}
-		for provider, baseURL := range map[string]string{"claude": proxy.BaseURL, "codex": proxy.BaseURL + "/v1"} {
+		for _, provider := range externalproxy.Providers {
+			baseURL := proxy.BaseURL
+			if provider == "codex" {
+				baseURL += "/v1"
+			}
 			ids := ExternalModelIDs(proxy, provider)
 			if len(ids) == 0 {
 				continue

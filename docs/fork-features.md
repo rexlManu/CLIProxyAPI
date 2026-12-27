@@ -211,17 +211,17 @@ Management API: `GET /v8/management/client-keys`,
 The External Proxies page adds other CLIProxyAPI servers with a name, endpoint, API
 key and management key. They stay separate from the own accounts: no client key can
 use one until its policy lists it on the API Keys page. This includes keys without
-a policy. A key can use the whole proxy, only its Claude models, or only the other
-models ("Only Codex"). Weight 0 makes an external proxy a backup. Key limits do not apply to it.
+a policy. A key can use the whole proxy or any of its three parts: Claude, Codex and
+Gemini. Codex includes every model that is neither Claude nor Gemini. Weight 0 makes an external proxy a backup. Key limits do not apply to it.
 
-Claude models are sent with the Claude protocol and all other models with the
-Responses protocol. The model list is read when a proxy is saved and then every ten
+Claude models are sent with the Claude protocol, Gemini models with the Gemini protocol
+and all other models with the Responses protocol. The model list is read when a proxy is saved and then every ten
 minutes. Until a key may use the proxy, a request for a model that only exists there
 is refused.
 
 The management key is only used to read seats, their limits and their usage. If a Claude or Codex
 seat has no reading from the last ten minutes, the other server is asked to query
-the provider with its own token. Servers with only the v0 management API work too.
+the provider with its own token. Gemini limits are always read this way. Servers with only the v0 management API work too.
 
 If the other server runs this fork, the panel also shows how much of each of its seats
 this server used, and the recorded quota history of its seats. Usage of other keys of
@@ -239,3 +239,10 @@ another server.
 Management API: `GET` and `POST /v8/management/external-proxies`, `PUT` and `DELETE`
 on `/{id}`, and `GET` on `/{id}/seats`, `/{id}/usage?since=YYYY-MM-DD` and
 `/{id}/quota-history?since=<unix seconds>`. None of them returns a key.
+
+## Gemini limits in T3 Code
+
+The CLIProxyAPI source of T3 Code only reads Codex, Claude and Grok limits. For Gemini,
+add an "HTTP quota source" with the URL `<server>/v8/management/quota/t3` and the
+management key as token. It lists the Antigravity accounts of this server and of the
+external proxies. Readings are kept for five minutes.

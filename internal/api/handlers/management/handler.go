@@ -64,6 +64,7 @@ type Handler struct {
 	siwcOAuthFactory        func(*config.Config, string) siwcOAuthService
 	siwcCommitMu            sync.Mutex
 	quotaHistory            *quotaHistory
+	t3Quota                 t3QuotaCache
 	v8AuthUploadMu          sync.Mutex
 	pluginLoginSaveMu       sync.Mutex
 }

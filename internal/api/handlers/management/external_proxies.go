@@ -256,10 +256,20 @@ func viewExternalSeat(ctx context.Context, proxy externalproxy.Proxy, seat exter
 		if accountID != "" {
 			headers["Chatgpt-Account-Id"] = accountID
 		}
+	case "antigravity":
+		quota, err := geminiQuota(seat.ProjectID, func(url string, headers map[string]string, data string) ([]byte, error) {
+			return externalproxy.FetchThroughSeat(ctx, proxy, seat, url, headers, data)
+		})
+		if err != nil {
+			log.WithError(err).Debug("external proxies: Gemini limits unavailable")
+			return view
+		}
+		view.Quota = quota
+		return view
 	default:
 		return view
 	}
-	body, err := externalproxy.FetchThroughSeat(ctx, proxy, seat, usageURL, headers)
+	body, err := externalproxy.FetchThroughSeat(ctx, proxy, seat, usageURL, headers, "")
 	if err != nil {
 		// Older readings are still better than none.
 		log.WithError(err).Debug("external proxies: seat usage unavailable")
