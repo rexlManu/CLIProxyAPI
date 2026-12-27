@@ -65,23 +65,24 @@ func (h *Handler) Speech(c *gin.Context, raw []byte) {
 
 // dialRealtime opens an isolated Codex Realtime session that ends with the client request.
 // The returned function closes it. On failure the connection is nil and the error is already written.
-func (h *Handler) dialRealtime(c *gin.Context, model string) (ctx context.Context, conn *websocket.Conn, closeAll func()) {
+func (h *Handler) dialRealtime(c *gin.Context, model string) (context.Context, *websocket.Conn, func()) {
 	if h.authManager == nil {
 		writeLiveError(c, 503, "Codex auth manager unavailable")
 		return nil, nil, nil
 	}
 	var cleanup []func()
-	closeAll = func() {
+	closeAll := func() {
 		for i := len(cleanup) - 1; i >= 0; i-- {
 			cleanup[i]()
 		}
 	}
+	connected := false
 	defer func() {
-		if conn == nil {
+		if !connected {
 			closeAll()
 		}
 	}()
-	ctx = context.WithValue(c.Request.Context(), "gin", c)
+	ctx := context.WithValue(c.Request.Context(), "gin", c)
 	selection, selected, err := h.selectOAuth(ctx, defaultLiveModel, coreexecutor.Options{Headers: liveSelectionHeaders(c)})
 	if err != nil {
 		writeSelectionError(c, err)
@@ -109,18 +110,19 @@ func (h *Handler) dialRealtime(c *gin.Context, model string) (ctx context.Contex
 		writeLiveError(c, 503, "Codex authentication failed")
 		return nil, nil, nil
 	}
-	dialed, resp, err := newProxyAwareSidebandDialer(h.currentConfig(), selected).DialContext(ctx, target, req.Header)
+	conn, resp, err := newProxyAwareSidebandDialer(h.currentConfig(), selected).DialContext(ctx, target, req.Header)
 	if err != nil {
 		closeHandshakeBody(resp, "realtime")
 		writeLiveError(c, 502, "Codex Realtime connection failed")
 		return nil, nil, nil
 	}
-	closeConn := websocketCloseFunc("realtime", dialed)
+	closeConn := websocketCloseFunc("realtime", conn)
 	cleanup = append(cleanup, func() { _ = closeConn() })
 	stop := context.AfterFunc(ctx, func() { _ = closeConn() })
 	cleanup = append(cleanup, func() { stop() })
-	dialed.SetReadLimit(2 << 20)
-	return ctx, dialed, closeAll
+	conn.SetReadLimit(2 << 20)
+	connected = true
+	return ctx, conn, closeAll
 }
 
 func streamSpeech(ctx context.Context, conn *websocket.Conn, request speechRequest, w http.ResponseWriter) error {

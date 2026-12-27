@@ -1,12 +1,10 @@
 package live
 
 import (
-	"context"
 	"encoding/binary"
 	"errors"
 	"net/http"
 	"strings"
-	"time"
 
 	"github.com/MoeForge/moego/json"
 	"github.com/gin-gonic/gin"
@@ -19,7 +17,6 @@ const (
 	transcriptionRate  = 24000
 	// The upstream refuses to transcribe less than 100 ms of 16-bit audio.
 	minTranscriptionBytes = transcriptionRate / 10 * 2
-	transcriptionTimeout  = 2 * time.Minute
 )
 
 // Transcribe turns one recording into text in one isolated Codex Realtime session.
@@ -34,14 +31,12 @@ func (h *Handler) Transcribe(c *gin.Context, pcm []byte, rate int, language stri
 		return
 	}
 	defer closeConn()
-	deadline := time.Now().Add(transcriptionTimeout)
-	_ = conn.SetWriteDeadline(deadline)
-	_ = conn.SetReadDeadline(deadline)
 	text, err := transcribe(conn, upsample(pcm, rate), language)
 	if err != nil {
-		if !errors.Is(ctx.Err(), context.Canceled) {
-			log.WithError(err).Warn("codex realtime: transcription failed")
+		if ctx.Err() != nil {
+			return // the client is gone
 		}
+		log.WithError(err).Warn("codex realtime: transcription failed")
 		writeRealtimeError(c, 502, "Realtime transcription failed", "api_error", "transcription_failed")
 		return
 	}

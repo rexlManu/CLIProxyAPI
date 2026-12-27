@@ -95,6 +95,37 @@ func TestTranscribe(t *testing.T) {
 	}
 }
 
+// A failed connection must answer with an OpenAI error and must not panic.
+func TestTranscribeConnectionFailures(t *testing.T) {
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusTooManyRequests)
+	}))
+	defer upstream.Close()
+	for _, tc := range []struct {
+		name       string
+		credential bool
+		status     int
+	}{{"no account", false, 503}, {"handshake refused", true, 502}} {
+		t.Run(tc.name, func(t *testing.T) {
+			manager := auth.NewManager(nil, nil, nil)
+			manager.RegisterExecutor(&captureExecutor{})
+			if tc.credential {
+				registerCredential(t, manager, &auth.Auth{ID: "refused-oauth", Provider: "codex", Status: auth.StatusActive, Metadata: map[string]any{"access_token": "test-oauth"}})
+			}
+			handler := NewHandler(manager, nil)
+			defer handler.Close()
+			handler.sidebandAPIBaseURL = "ws" + strings.TrimPrefix(upstream.URL, "http")
+			rec := httptest.NewRecorder()
+			c, _ := gin.CreateTestContext(rec)
+			c.Request = httptest.NewRequest("POST", "/v1/audio/transcriptions", nil)
+			handler.Transcribe(c, make([]byte, 48000), 24000, "")
+			if rec.Code != tc.status || ojson.GetBytes(rec.Body.Bytes(), "error.message").String() == "" {
+				t.Fatalf("status %d: %s", rec.Code, rec.Body)
+			}
+		})
+	}
+}
+
 func TestUpsampleInterpolates(t *testing.T) {
 	// 0, 300, -300 at 16 kHz become 0, 200, 100, -300 at 24 kHz.
 	got := upsample([]byte{0, 0, 0x2c, 0x01, 0xd4, 0xfe}, 16000)

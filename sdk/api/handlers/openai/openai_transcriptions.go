@@ -62,8 +62,10 @@ func (h *OpenAIResponsesAPIHandler) AudioTranscriptions(c *gin.Context) {
 			return
 		}
 		instructions += " Expected language: " + tag.String() + "."
-		base, _ := tag.Base()
-		baseLanguage = base.String()
+		// Only use a language the client named. An undetermined tag would guess English.
+		if base, confidence := tag.Base(); confidence == language.Exact {
+			baseLanguage = base.String()
+		}
 	}
 	files := form.File["file"]
 	if len(files) != 1 {
