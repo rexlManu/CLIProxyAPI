@@ -3,6 +3,7 @@ package live
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"os/exec"
@@ -12,6 +13,7 @@ import (
 	"github.com/MoeForge/moego/json"
 	"github.com/gin-gonic/gin"
 	"github.com/gorilla/websocket"
+	"github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/auth"
 	coreexecutor "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/executor"
 	log "github.com/sirupsen/logrus"
 )
@@ -52,8 +54,14 @@ func (h *Handler) Speech(c *gin.Context, raw []byte) {
 	if request.Voice == "" {
 		request.Voice = "marin"
 	}
-	ctx, conn, closeConn := h.dialRealtime(c, speechModel)
-	if conn == nil {
+	ctx, selected, release := h.selectRealtime(c)
+	if selected == nil {
+		return
+	}
+	defer release()
+	conn, closeConn, err := h.connectRealtime(ctx, selected, speechModel)
+	if err != nil {
+		writeConnectError(c, err)
 		return
 	}
 	defer closeConn()
@@ -63,66 +71,75 @@ func (h *Handler) Speech(c *gin.Context, raw []byte) {
 	}
 }
 
-// dialRealtime opens an isolated Codex Realtime session that ends with the client request.
-// The returned function closes it. On failure the connection is nil and the error is already written.
-func (h *Handler) dialRealtime(c *gin.Context, model string) (context.Context, *websocket.Conn, func()) {
+// selectRealtime picks the account for the Codex Realtime sessions of one client request.
+// The returned function releases it. On failure the account is nil and the error is already written.
+func (h *Handler) selectRealtime(c *gin.Context) (context.Context, *auth.Auth, func()) {
 	if h.authManager == nil {
 		writeLiveError(c, 503, "Codex auth manager unavailable")
 		return nil, nil, nil
 	}
-	var cleanup []func()
-	closeAll := func() {
-		for i := len(cleanup) - 1; i >= 0; i-- {
-			cleanup[i]()
-		}
-	}
-	connected := false
-	defer func() {
-		if !connected {
-			closeAll()
-		}
-	}()
 	ctx := context.WithValue(c.Request.Context(), "gin", c)
 	selection, selected, err := h.selectOAuth(ctx, defaultLiveModel, coreexecutor.Options{Headers: liveSelectionHeaders(c)})
 	if err != nil {
 		writeSelectionError(c, err)
 		return nil, nil, nil
 	}
+	release := func() {}
 	if selection != nil {
-		cleanup = append(cleanup, func() { selection.End("realtime_finished") })
-		attempt, release, errBind := selection.AttemptContext(ctx)
+		attempt, releaseAttempt, errBind := selection.AttemptContext(ctx)
 		if errBind != nil {
+			selection.End("realtime_finished")
 			writeLiveError(c, 503, "Codex session unavailable")
 			return nil, nil, nil
 		}
-		cleanup = append(cleanup, release)
 		ctx = attempt
+		release = func() {
+			releaseAttempt()
+			selection.End("realtime_finished")
+		}
 	}
 	if selected == nil {
+		release()
 		writeLiveError(c, 503, "Codex auth unavailable")
 		return nil, nil, nil
 	}
+	return ctx, selected, release
+}
+
+// errRealtimeCredentials marks an account that cannot sign a request. The upstream was not contacted.
+var errRealtimeCredentials = errors.New("Codex authentication failed")
+
+func writeConnectError(c *gin.Context, err error) {
+	log.WithError(err).Warn("codex realtime: connection failed")
+	if errors.Is(err, errRealtimeCredentials) {
+		writeLiveError(c, 503, errRealtimeCredentials.Error())
+		return
+	}
+	writeLiveError(c, 502, "Codex Realtime connection failed")
+}
+
+// connectRealtime opens an isolated Codex Realtime session that ends with ctx.
+// The returned function closes it.
+func (h *Handler) connectRealtime(ctx context.Context, selected *auth.Auth, model string) (*websocket.Conn, func(), error) {
 	target := h.directRealtimeURL(model, selected)
 	headers := directRealtimeHeaders(nil)
 	setAccountHeader(headers, selected)
 	req, err := h.authManager.NewHttpRequest(ctx, selected, http.MethodGet, websocketHTTPURL(target), nil, headers)
 	if err != nil {
-		writeLiveError(c, 503, "Codex authentication failed")
-		return nil, nil, nil
+		return nil, nil, fmt.Errorf("%w: %w", errRealtimeCredentials, err)
 	}
 	conn, resp, err := newProxyAwareSidebandDialer(h.currentConfig(), selected).DialContext(ctx, target, req.Header)
 	if err != nil {
 		closeHandshakeBody(resp, "realtime")
-		writeLiveError(c, 502, "Codex Realtime connection failed")
-		return nil, nil, nil
+		return nil, nil, err
 	}
-	closeConn := websocketCloseFunc("realtime", conn)
-	cleanup = append(cleanup, func() { _ = closeConn() })
-	stop := context.AfterFunc(ctx, func() { _ = closeConn() })
-	cleanup = append(cleanup, func() { stop() })
 	conn.SetReadLimit(2 << 20)
-	connected = true
-	return ctx, conn, closeAll
+	closeConn := websocketCloseFunc("realtime", conn)
+	stop := context.AfterFunc(ctx, func() { _ = closeConn() })
+	return conn, func() {
+		stop()
+		_ = closeConn()
+	}, nil
 }
 
 func streamSpeech(ctx context.Context, conn *websocket.Conn, request speechRequest, w http.ResponseWriter) error {
