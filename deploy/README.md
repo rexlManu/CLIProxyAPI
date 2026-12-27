@@ -64,8 +64,10 @@ The authenticated `POST /v1/audio/transcriptions` route accepts a multipart
 `response_format=json`. The whole request must fit in 20 MiB, about ten minutes
 at 16 kHz. The route returns `{"text":"..."}`. Both models use account quota.
 
-- `gpt-live-transcribe` opens a Codex Realtime session for each recording. It takes
-  8 to 24 kHz audio. Silence and quiet noise return empty text.
+- `gpt-live-transcribe` uses Codex Realtime and takes 8 to 24 kHz audio. Silence and
+  quiet noise return empty text. Recordings over 20 seconds are split at pauses, because
+  the model drops text from longer ones. Send `language` when you know it. Without the
+  hint, the first words are often wrong.
 - `gpt-6.3-astra` uses the Responses pipeline. It can mishear or invent words. An
   account without audio access gets empty text, because the upstream drops the
   recording without an error.

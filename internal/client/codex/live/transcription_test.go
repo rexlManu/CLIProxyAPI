@@ -126,6 +126,81 @@ func TestTranscribeConnectionFailures(t *testing.T) {
 	}
 }
 
+// Ten minutes in one session lose most of their text, so sections must stay short and complete.
+func TestSplitAtPausesCutsInSilence(t *testing.T) {
+	const second = transcriptionRate * 2
+	pcm := bytes.Repeat([]byte{0xe8, 0x03}, 50*transcriptionRate)
+	clear(pcm[14*second : 14*second+second/2])
+	clear(pcm[31*second : 31*second+second/2])
+	sections := splitAtPauses(pcm)
+	if len(sections) != 3 || !bytes.Equal(bytes.Join(sections, nil), pcm) {
+		t.Fatalf("got %d sections, or samples changed", len(sections))
+	}
+	position := 0
+	for _, section := range sections[:2] {
+		position += len(section)
+		if len(section) > maxTranscriptionSection || pcm[position-2] != 0 || pcm[position] != 0 {
+			t.Fatalf("cut at %d is not in a pause", position)
+		}
+	}
+	if short := pcm[:maxTranscriptionSection]; len(splitAtPauses(short)) != 1 {
+		t.Fatal("a short recording must stay whole")
+	}
+}
+
+// Sections finish in any order, but the text must follow the recording.
+func TestTranscribeJoinsSectionsInOrder(t *testing.T) {
+	firstDone := make(chan struct{})
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var upgrader websocket.Upgrader
+		conn, err := upgrader.Upgrade(w, r, nil)
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		defer func() { _ = conn.Close() }()
+		loud := false
+		for {
+			_, message, errRead := conn.ReadMessage()
+			if errRead != nil {
+				t.Error(errRead)
+				return
+			}
+			switch ojson.GetBytes(message, "type").String() {
+			case "input_audio_buffer.append":
+				audio, _ := base64.StdEncoding.DecodeString(ojson.GetBytes(message, "audio").String())
+				loud = loud || audio[0] != 0
+			case "input_audio_buffer.commit":
+				text := "zweiter Teil."
+				if loud {
+					text = "Erster Teil,"
+					<-firstDone
+				} else {
+					defer close(firstDone)
+				}
+				_ = conn.WriteJSON(gin.H{"type": "conversation.item.input_audio_transcription.completed", "transcript": text})
+				return
+			}
+		}
+	}))
+	defer upstream.Close()
+	manager := auth.NewManager(nil, nil, nil)
+	manager.RegisterExecutor(&captureExecutor{})
+	registerCredential(t, manager, &auth.Auth{ID: "sections-oauth", Provider: "codex", Status: auth.StatusActive, Metadata: map[string]any{"access_token": "test-oauth"}})
+	handler := NewHandler(manager, nil)
+	defer handler.Close()
+	handler.sidebandAPIBaseURL = "ws" + strings.TrimPrefix(upstream.URL, "http")
+	rec := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(rec)
+	c.Request = httptest.NewRequest("POST", "/v1/audio/transcriptions", nil)
+	pcm := make([]byte, 25*transcriptionRate*2)
+	copy(pcm, bytes.Repeat([]byte{0xe8, 0x03}, 8*transcriptionRate))
+	handler.Transcribe(c, pcm, transcriptionRate, "de")
+	if got := ojson.GetBytes(rec.Body.Bytes(), "text").String(); got != "Erster Teil, zweiter Teil." {
+		t.Fatalf("status %d: %s", rec.Code, rec.Body)
+	}
+}
+
 func TestUpsampleInterpolates(t *testing.T) {
 	// 0, 300, -300 at 16 kHz become 0, 200, 100, -300 at 24 kHz.
 	got := upsample([]byte{0, 0, 0x2c, 0x01, 0xd4, 0xfe}, 16000)
