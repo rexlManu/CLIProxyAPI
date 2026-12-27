@@ -3,6 +3,7 @@ package openai
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"mime/multipart"
 	"net/http/httptest"
 	"strings"
@@ -39,6 +40,9 @@ func TestAudioTranscriptions(t *testing.T) {
 	registry.GetGlobalRegistry().RegisterClient(credential.ID, credential.Provider, []*registry.ModelInfo{{ID: transcriptionModel}})
 	t.Cleanup(func() { registry.GetGlobalRegistry().UnregisterClient(credential.ID) })
 	handler := NewOpenAIResponsesAPIHandler(handlers.NewBaseAPIHandlers(&sdkconfig.SDKConfig{}, manager))
+	handler.RealtimeTranscription = func(c *gin.Context, pcm []byte, rate int, language string) {
+		c.JSON(200, gin.H{"text": fmt.Sprintf("live %x %d %s", pcm, rate, language)})
+	}
 	router := gin.New()
 	router.POST("/v1/audio/transcriptions", handler.AudioTranscriptions)
 	const header = "RIFF\x26\x00\x00\x00WAVEfmt \x10\x00\x00\x00\x01\x00\x01\x00\x80\x3e\x00\x00\x00\x7d\x00\x00\x02\x00\x10\x00data\x02\x00\x00\x00"
@@ -49,9 +53,10 @@ func TestAudioTranscriptions(t *testing.T) {
 	}{
 		{"speech", header + "\x01\x00", transcriptionModel, 200, "Wie spät ist es?"},
 		{"silence", header + "\x00\x00", transcriptionModel, 200, ""},
+		{"realtime", header + "\x01\x00", liveTranscriptionModel, 200, "live 0100 16000 de"},
 		{"truncated", header + "\x00", transcriptionModel, 400, ""},
 		{"wrong model", header + "\x01\x00", "whisper-1", 400, ""},
-		{"size limit", strings.Repeat("x", 4<<20), transcriptionModel, 413, ""},
+		{"size limit", strings.Repeat("x", transcriptionBodyLimit), transcriptionModel, 413, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			executor.payload = nil
@@ -64,7 +69,7 @@ func TestAudioTranscriptions(t *testing.T) {
 			if _, err = part.Write([]byte(tc.wav)); err != nil {
 				t.Fatal(err)
 			}
-			for key, value := range map[string]string{"model": tc.model, "response_format": "json", "language": "de"} {
+			for key, value := range map[string]string{"model": tc.model, "response_format": "json", "language": "de-DE"} {
 				if err = writer.WriteField(key, value); err != nil {
 					t.Fatal(err)
 				}
@@ -88,10 +93,16 @@ func TestAudioTranscriptions(t *testing.T) {
 			if got := ojson.GetBytes(rec.Body.Bytes(), "text"); !got.Exists() || got.String() != tc.want {
 				t.Fatalf("unexpected transcript: %s", rec.Body)
 			}
+			if tc.model == liveTranscriptionModel {
+				if executor.payload != nil {
+					t.Fatal("realtime request reached the Responses pipeline")
+				}
+				return
+			}
 			if got := ojson.GetBytes(executor.payload, "input.0.content.0.audio_url").String(); got != "data:audio/wav;base64,"+base64.StdEncoding.EncodeToString([]byte(tc.wav)) {
 				t.Fatal("WAV changed in transit")
 			}
-			if !strings.Contains(ojson.GetBytes(executor.payload, "instructions").String(), "language: de.") {
+			if !strings.Contains(ojson.GetBytes(executor.payload, "instructions").String(), "language: de-DE.") {
 				t.Fatal("language missing")
 			}
 		})

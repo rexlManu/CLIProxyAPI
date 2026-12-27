@@ -56,16 +56,19 @@ earliest-reset routing are enabled. Claude uses HTTP streaming.
 ## Pinna speech recognition
 
 Select **Other server** in Pinna and enter the proxy URL ending in `/v1`.
-Use your proxy API key and type `gpt-6.3-astra` as the speech-to-text model.
+Use your proxy API key and type `gpt-live-transcribe` as the speech-to-text model.
 Save and check the connection, then test with a spoken question.
 
 The authenticated `POST /v1/audio/transcriptions` route accepts a multipart
 `file` (16-bit mono PCM WAV), `model`, an optional `language` hint and
-`response_format=json`. The whole request must fit in 4 MiB. The proxy sends
-audio to Astra through the existing Responses pipeline and returns
-`{"text":"..."}`. This uses the model's quota. The model can mishear or
-invent words, especially in background noise. Digital silence returns empty
-text after a successful provider call.
+`response_format=json`. The whole request must fit in 20 MiB, about ten minutes
+at 16 kHz. The route returns `{"text":"..."}`. Both models use account quota.
+
+- `gpt-live-transcribe` opens a Codex Realtime session for each recording. It takes
+  8 to 24 kHz audio. Silence and quiet noise return empty text.
+- `gpt-6.3-astra` uses the Responses pipeline. It can mishear or invent words. An
+  account without audio access gets empty text, because the upstream drops the
+  recording without an error.
 
 ## Pinna speech output
 

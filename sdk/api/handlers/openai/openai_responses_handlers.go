@@ -867,6 +867,8 @@ type OpenAIResponsesAPIHandler struct {
 	*handlers.BaseAPIHandler
 	AccessManager *sdkaccess.Manager
 	videos        *codexvideo.Store
+	// RealtimeTranscription answers with the text of 16-bit mono PCM.
+	RealtimeTranscription func(c *gin.Context, pcm []byte, rate int, language string)
 }
 
 // NewOpenAIResponsesAPIHandler creates a new OpenAIResponses API handlers instance.
