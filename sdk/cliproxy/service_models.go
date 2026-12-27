@@ -1016,13 +1016,18 @@ func externalProxyModels(a *coreauth.Auth) []*ModelInfo {
 			continue
 		}
 		var claude []config.ClaudeModel
+		var gemini []config.GeminiModel
 		var codex []config.CodexModel
 		for _, id := range synthesizer.ExternalModelIDs(proxy, a.Provider) {
 			claude = append(claude, config.ClaudeModel{Name: id, Alias: id})
+			gemini = append(gemini, config.GeminiModel{Name: id, Alias: id})
 			codex = append(codex, config.CodexModel{Name: id, Alias: id})
 		}
-		if a.Provider == "claude" {
+		switch a.Provider {
+		case "claude":
 			return buildClaudeConfigModels(&config.ClaudeKey{Models: claude})
+		case "gemini":
+			return buildGeminiConfigModels(&config.GeminiKey{Models: gemini})
 		}
 		if len(codex) > 0 {
 			return buildCodexConfigModels(&config.CodexKey{Models: codex})

@@ -79,16 +79,16 @@ func FetchModels(ctx context.Context, proxy Proxy) ([]Model, error) {
 	models := make([]Model, 0, len(response.Data))
 	for _, model := range response.Data {
 		if id := strings.TrimSpace(model.ID); id != "" {
-			models = append(models, Model{ID: id, Claude: model.OwnedBy == "anthropic" || isClaude(id)})
+			models = append(models, Model{ID: id, Claude: model.OwnedBy == "anthropic" || hasModelPrefix(id, "claude-")})
 		}
 	}
 	sortModels(models)
 	return models, nil
 }
 
-// isClaude also recognizes a credential prefix, as in "team/claude-opus-5-6".
-func isClaude(id string) bool {
-	return strings.HasPrefix(id[strings.LastIndex(id, "/")+1:], "claude-")
+// hasModelPrefix also looks behind a credential prefix, as in "team/claude-opus-5-6".
+func hasModelPrefix(id, prefix string) bool {
+	return strings.HasPrefix(id[strings.LastIndex(id, "/")+1:], prefix)
 }
 
 // Seat is one account on the external server. Fields that may hold secrets are left out.
@@ -108,6 +108,8 @@ type Seat struct {
 	} `json:"quota"`
 	// IDToken holds selected Codex claims. Its shape differs between server versions.
 	IDToken json.RawMessage `json:"id_token"`
+	// ProjectID is the Google project of an Antigravity seat.
+	ProjectID string `json:"project_id"`
 }
 
 // CodexClaims returns the ChatGPT account and plan of a Codex seat, if known.
@@ -134,14 +136,17 @@ func FetchSeats(ctx context.Context, proxy Proxy) ([]Seat, error) {
 	return response.Files, err
 }
 
-// FetchThroughSeat lets the external server send a GET request with a seat's own
-// token, so the token never leaves that server.
-func FetchThroughSeat(ctx context.Context, proxy Proxy, seat Seat, url string, headers map[string]string) ([]byte, error) {
+// FetchThroughSeat lets the external server send a request with a seat's own
+// token, so the token never leaves that server. With data it is a POST request.
+func FetchThroughSeat(ctx context.Context, proxy Proxy, seat Seat, url string, headers map[string]string, data string) ([]byte, error) {
 	header := map[string]string{"Authorization": "Bearer $TOKEN$"}
 	for name, value := range headers {
 		header[name] = value
 	}
 	request := map[string]any{"auth_index": seat.Index, "method": http.MethodGet, "url": url, "header": header}
+	if data != "" {
+		request["method"], request["data"] = http.MethodPost, data
+	}
 	var response struct {
 		StatusCode int    `json:"status_code"`
 		Body       string `json:"body"`

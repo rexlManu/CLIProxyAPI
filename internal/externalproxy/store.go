@@ -25,8 +25,24 @@ const fileName = "external-proxies.jsonl"
 // Model is one model an external proxy serves.
 type Model struct {
 	ID string `json:"id"`
-	// Claude models use the Claude protocol, everything else the Responses protocol.
+	// Claude marks models that use the Claude protocol, see Provider.
 	Claude bool `json:"claude,omitempty"`
+}
+
+// Providers are the parts of an external proxy that a policy can list on their own.
+var Providers = []string{"claude", "codex", "gemini"}
+
+// Provider returns the protocol a model is sent with. "codex" is the Responses
+// protocol and serves everything that is neither Claude nor Gemini.
+func (m Model) Provider() string {
+	switch {
+	case m.Claude:
+		return "claude"
+	case hasModelPrefix(m.ID, "gemini-"):
+		return "gemini"
+	default:
+		return "codex"
+	}
 }
 
 // Proxy is one external server with its credentials.

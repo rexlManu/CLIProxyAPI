@@ -132,7 +132,7 @@ func (p *Policy) rule(authID string) (Account, bool) {
 const externalPrefix = "external:"
 
 // ExternalAccount is the account ID under which policies list a whole external
-// proxy. Its real accounts add ":claude" or ":codex", and policies may list those.
+// proxy. Its real accounts add ":claude", ":codex" or ":gemini", and policies may list those.
 func ExternalAccount(proxyID string) string { return externalPrefix + proxyID }
 
 // IsExternal reports whether an account belongs to an external proxy. Those are
