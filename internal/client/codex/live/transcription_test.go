@@ -2,6 +2,7 @@ package live
 
 import (
 	"bytes"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -123,6 +124,33 @@ func TestTranscribeConnectionFailures(t *testing.T) {
 				t.Fatalf("status %d: %s", rec.Code, rec.Body)
 			}
 		})
+	}
+}
+
+type unsignableExecutor struct{ captureExecutor }
+
+func (*unsignableExecutor) PrepareRequest(*http.Request, *auth.Auth) error {
+	return errors.New("no usable token")
+}
+
+// A broken account must not look like an upstream outage.
+func TestRealtimeReportsUnusableCredentials(t *testing.T) {
+	manager := auth.NewManager(nil, nil, nil)
+	manager.RegisterExecutor(&unsignableExecutor{})
+	registerCredential(t, manager, &auth.Auth{ID: "unsignable-oauth", Provider: "codex", Status: auth.StatusActive, Metadata: map[string]any{"access_token": "test-oauth"}})
+	handler := NewHandler(manager, nil)
+	defer handler.Close()
+	for path, call := range map[string]func(*gin.Context){
+		"/v1/audio/transcriptions": func(c *gin.Context) { handler.Transcribe(c, make([]byte, 48000), 24000, "") },
+		"/v1/audio/speech":         func(c *gin.Context) { handler.Speech(c, []byte(`{"input":"Hallo"}`)) },
+	} {
+		rec := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(rec)
+		c.Request = httptest.NewRequest("POST", path, nil)
+		call(c)
+		if got := ojson.GetBytes(rec.Body.Bytes(), "error.message").String(); rec.Code != 503 || got != errRealtimeCredentials.Error() {
+			t.Errorf("%s: status %d: %s", path, rec.Code, rec.Body)
+		}
 	}
 }
 

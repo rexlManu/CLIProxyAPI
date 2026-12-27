@@ -55,8 +55,12 @@ func (h *Handler) Transcribe(c *gin.Context, pcm []byte, rate int, language stri
 		})
 	}
 	if err := group.Wait(); err != nil {
-		if ctx.Err() != nil {
+		if c.Request.Context().Err() != nil {
 			return // the client is gone
+		}
+		if errors.Is(err, errRealtimeCredentials) {
+			writeConnectError(c, err)
+			return
 		}
 		log.WithError(err).Warn("codex realtime: transcription failed")
 		writeRealtimeError(c, 502, "Realtime transcription failed", "api_error", "transcription_failed")

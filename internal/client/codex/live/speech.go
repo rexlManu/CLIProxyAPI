@@ -3,6 +3,7 @@ package live
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"os/exec"
@@ -60,7 +61,7 @@ func (h *Handler) Speech(c *gin.Context, raw []byte) {
 	defer release()
 	conn, closeConn, err := h.connectRealtime(ctx, selected, speechModel)
 	if err != nil {
-		writeLiveError(c, 502, "Codex Realtime connection failed")
+		writeConnectError(c, err)
 		return
 	}
 	defer closeConn()
@@ -105,6 +106,18 @@ func (h *Handler) selectRealtime(c *gin.Context) (context.Context, *auth.Auth, f
 	return ctx, selected, release
 }
 
+// errRealtimeCredentials marks an account that cannot sign a request. The upstream was not contacted.
+var errRealtimeCredentials = errors.New("Codex authentication failed")
+
+func writeConnectError(c *gin.Context, err error) {
+	log.WithError(err).Warn("codex realtime: connection failed")
+	if errors.Is(err, errRealtimeCredentials) {
+		writeLiveError(c, 503, errRealtimeCredentials.Error())
+		return
+	}
+	writeLiveError(c, 502, "Codex Realtime connection failed")
+}
+
 // connectRealtime opens an isolated Codex Realtime session that ends with ctx.
 // The returned function closes it.
 func (h *Handler) connectRealtime(ctx context.Context, selected *auth.Auth, model string) (*websocket.Conn, func(), error) {
@@ -113,7 +126,7 @@ func (h *Handler) connectRealtime(ctx context.Context, selected *auth.Auth, mode
 	setAccountHeader(headers, selected)
 	req, err := h.authManager.NewHttpRequest(ctx, selected, http.MethodGet, websocketHTTPURL(target), nil, headers)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, fmt.Errorf("%w: %w", errRealtimeCredentials, err)
 	}
 	conn, resp, err := newProxyAwareSidebandDialer(h.currentConfig(), selected).DialContext(ctx, target, req.Header)
 	if err != nil {
