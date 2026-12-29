@@ -60,7 +60,7 @@ type codexInputAudioRewrite struct {
 // the ChatGPT Codex backend and OpenAI's Responses API. It returns body
 // untouched when no rewrite applies.
 func NormalizeCodexInputAudio(body []byte) []byte {
-	if len(body) == 0 || !bytes.Contains(body, []byte(`"input_audio"`)) {
+	if len(body) == 0 || (!bytes.Contains(body, []byte(`"input_audio"`)) && !bytes.Contains(body, []byte(`"input_file"`))) {
 		return body
 	}
 	doc := ojson.NewDoc(body)
@@ -89,7 +89,7 @@ func NormalizeCodexInputAudioDocWithItems(doc *ojson.Doc, items []ojson.Result) 
 	callerSupplied := items != nil
 	if !callerSupplied {
 		input := doc.Get("input")
-		if !input.IsArray() || (!strings.Contains(input.Raw, "input_audio") && !strings.Contains(input.Raw, "\\u")) {
+		if !input.IsArray() || (!strings.Contains(input.Raw, "input_audio") && !strings.Contains(input.Raw, "input_file") && !strings.Contains(input.Raw, "\\u")) {
 			return nil, false
 		}
 		items = input.Array()
@@ -97,7 +97,7 @@ func NormalizeCodexInputAudioDocWithItems(doc *ojson.Doc, items []ojson.Result) 
 
 	var rewrites []codexInputAudioRewrite
 	for itemIdx, item := range items {
-		if callerSupplied && !strings.Contains(item.Raw, "input_audio") && !strings.Contains(item.Raw, "\\u") {
+		if callerSupplied && !strings.Contains(item.Raw, "input_audio") && !strings.Contains(item.Raw, "input_file") && !strings.Contains(item.Raw, "\\u") {
 			continue
 		}
 		content := item.Get("content")
@@ -106,7 +106,28 @@ func NormalizeCodexInputAudioDocWithItems(doc *ojson.Doc, items []ojson.Result) 
 		}
 		parts := content.Array()
 		for partIdx, part := range parts {
-			if !part.IsObject() || part.Get("type").String() != "input_audio" {
+			if !part.IsObject() {
+				continue
+			}
+			partType := part.Get("type").String()
+			if partType == "input_file" {
+				// T3 can represent a voice attachment as a Responses input_file.
+				// Astra accepts the same bytes only as an input_audio/audio_url part.
+				fileData := strings.TrimSpace(part.Get("file_data").String())
+				if fileData == "" || !isInlineAudioFile(fileData, part.Get("filename").String()) {
+					continue
+				}
+				partDoc := ojson.NewDocString(`{"type":"input_audio","audio_url":""}`)
+				fileName := part.Get("filename").String()
+				format := fileName
+				if !strings.HasPrefix(strings.ToLower(fileData), "data:") {
+					format = inlineAudioFormat(fileName)
+				}
+				_ = partDoc.Set("audio_url", normalizeInlineAudioURL(fileData, format))
+				rewrites = append(rewrites, codexInputAudioRewrite{itemIdx: itemIdx, path: fmt.Sprintf("input.%d.content.%d", itemIdx, partIdx), raw: partDoc.Bytes()})
+				continue
+			}
+			if partType != "input_audio" {
 				continue
 			}
 			if existingURL := part.Get("audio_url"); existingURL.Type == ojson.String && strings.TrimSpace(existingURL.String()) != "" {
@@ -125,10 +146,7 @@ func NormalizeCodexInputAudioDocWithItems(doc *ojson.Doc, items []ojson.Result) 
 				part.Get("format").String(),
 				part.Get("mime_type").String(),
 			)
-			audioURL := audioData
-			if len(audioData) < len("data:") || !strings.EqualFold(audioData[:len("data:")], "data:") {
-				audioURL = "data:" + codexInputAudioMIMEType(audioFormat) + ";base64," + audioData
-			}
+			audioURL := normalizeInlineAudioURL(audioData, audioFormat)
 			partDoc := ojson.NewDocString(`{"type":"input_audio","audio_url":""}`)
 			_ = partDoc.Set("audio_url", audioURL)
 			rewrites = append(rewrites, codexInputAudioRewrite{
@@ -163,6 +181,40 @@ func NormalizeCodexInputAudioDocWithItems(doc *ojson.Doc, items []ojson.Result) 
 		return nil, false
 	}
 	return items, changed
+}
+
+func normalizeInlineAudioURL(data, format string) string {
+	if len(data) >= len("data:") && strings.EqualFold(data[:len("data:")], "data:") {
+		return data
+	}
+	return "data:" + codexInputAudioMIMEType(format) + ";base64," + data
+}
+
+func inlineAudioFormat(filename string) string {
+	name := strings.ToLower(strings.TrimSpace(filename))
+	for ext, format := range map[string]string{
+		".wav": "wav", ".mp3": "mp3", ".m4a": "m4a", ".mp4": "mp4",
+		".ogg": "ogg", ".oga": "ogg", ".flac": "flac", ".aac": "aac", ".webm": "webm",
+	} {
+		if strings.HasSuffix(name, ext) {
+			return format
+		}
+	}
+	return ""
+}
+
+func isInlineAudioFile(data, filename string) bool {
+	trimmedData := strings.ToLower(strings.TrimSpace(data))
+	if strings.HasPrefix(trimmedData, "data:") {
+		return strings.HasPrefix(trimmedData, "data:audio/")
+	}
+	name := strings.ToLower(strings.TrimSpace(filename))
+	for _, ext := range []string{".wav", ".mp3", ".m4a", ".mp4", ".ogg", ".oga", ".flac", ".aac", ".webm"} {
+		if strings.HasSuffix(name, ext) {
+			return true
+		}
+	}
+	return false
 }
 
 func firstNonEmptyTrimmed(values ...string) string {

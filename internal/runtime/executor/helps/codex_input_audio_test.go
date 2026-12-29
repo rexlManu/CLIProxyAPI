@@ -68,6 +68,30 @@ func TestNormalizeCodexInputAudioDoc(t *testing.T) {
 			wantChanged: false,
 		},
 		{
+			name:         "audio input_file becomes input_audio",
+			body:         `{"input":[{"type":"message","role":"user","content":[{"type":"input_file","filename":"voice.m4a","file_data":"data:audio/mp4;base64,AAA"}]}]}`,
+			wantChanged:  true,
+			wantPartPath: "input.0.content.0",
+			wantAudioURL: "data:audio/mp4;base64,AAA",
+		},
+		{
+			name:         "audio input_file bare base64 uses filename extension",
+			body:         `{"input":[{"type":"message","role":"user","content":[{"type":"input_file","filename":"voice.wav","file_data":"UklGRg=="}]}]}`,
+			wantChanged:  true,
+			wantPartPath: "input.0.content.0",
+			wantAudioURL: "data:audio/wav;base64,UklGRg==",
+		},
+		{
+			name:        "document input_file stays untouched",
+			body:        `{"input":[{"type":"message","role":"user","content":[{"type":"input_file","filename":"notes.pdf","file_data":"data:application/pdf;base64,JVBERi0="}]}]}`,
+			wantChanged: false,
+		},
+		{
+			name:        "non-audio data URL wins over audio filename",
+			body:        `{"input":[{"type":"message","role":"user","content":[{"type":"input_file","filename":"report.wav","file_data":"data:application/pdf;base64,JVBERi0="}]}]}`,
+			wantChanged: false,
+		},
+		{
 			name:        "non-audio request is a fast no-op",
 			body:        `{"input":[{"role":"user","content":[{"type":"input_text","text":"hello"}]}]}`,
 			wantChanged: false,
