@@ -87,6 +87,11 @@ func TestNormalizeCodexInputAudioDoc(t *testing.T) {
 			wantChanged: false,
 		},
 		{
+			name:        "non-audio data URL wins over audio filename",
+			body:        `{"input":[{"type":"message","role":"user","content":[{"type":"input_file","filename":"report.wav","file_data":"data:application/pdf;base64,JVBERi0="}]}]}`,
+			wantChanged: false,
+		},
+		{
 			name:        "non-audio request is a fast no-op",
 			body:        `{"input":[{"role":"user","content":[{"type":"input_text","text":"hello"}]}]}`,
 			wantChanged: false,

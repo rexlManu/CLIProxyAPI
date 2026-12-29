@@ -204,8 +204,9 @@ func inlineAudioFormat(filename string) string {
 }
 
 func isInlineAudioFile(data, filename string) bool {
-	if strings.HasPrefix(strings.ToLower(strings.TrimSpace(data)), "data:audio/") {
-		return true
+	trimmedData := strings.ToLower(strings.TrimSpace(data))
+	if strings.HasPrefix(trimmedData, "data:") {
+		return strings.HasPrefix(trimmedData, "data:audio/")
 	}
 	name := strings.ToLower(strings.TrimSpace(filename))
 	for _, ext := range []string{".wav", ".mp3", ".m4a", ".mp4", ".ogg", ".oga", ".flac", ".aac", ".webm"} {
