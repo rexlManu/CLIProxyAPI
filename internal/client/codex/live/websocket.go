@@ -135,6 +135,7 @@ func (h *Handler) HandleDirectWebsocket(c *gin.Context) {
 	}
 
 	upstream, handshakeResponse, errDial := dialUpstream(selected)
+	upstreamURL := h.directRealtimeURL(selectionModel, selected)
 	if errDial != nil && selection == nil && !keypolicy.IsExternal(selected.ID) &&
 		handshakeResponse != nil && handshakeResponse.StatusCode == http.StatusTooManyRequests {
 		// The own account has just run out, and no earlier request has noticed it yet.
